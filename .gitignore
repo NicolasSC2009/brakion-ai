@@ -1,0 +1,26 @@
+# Segredos
+.env
+
+# Dados e logs locais
+data/
+logs/
+
+# Modelos baixados (Whisper, wake word, Piper)
+models/
+*.onnx
+*.tflite
+*.bin
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Editores
+.vscode/
+.idea/

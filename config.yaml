@@ -1,0 +1,56 @@
+# Configurações do Jarvis (nada sensível aqui: chaves ficam no .env).
+
+assistente:
+  nome: Jarvis
+  tratamento: senhor
+
+llm:
+  # Ordem de tentativa. Provedores sem chave no .env são pulados.
+  # O Ollama não precisa de chave, mas precisa estar rodando no PC.
+  ordem: [groq, gemini, ollama]
+  provedores:
+    groq:
+      base_url: https://api.groq.com/openai/v1
+      modelo: llama-3.3-70b-versatile
+      chave_env: GROQ_API_KEY
+    gemini:
+      base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+      modelo: gemini-2.5-flash
+      chave_env: GEMINI_API_KEY
+    ollama:
+      base_url: http://localhost:11434/v1
+      modelo: qwen2.5:7b
+  temperatura: 0.6
+  timeout_s: 20
+  # Tentativas por provedor em erros temporários (rate limit, timeout) antes de ir para o próximo.
+  max_tentativas: 2
+  # Quantas vezes seguidas o LLM pode chamar ferramentas numa mesma resposta.
+  max_rodadas_tools: 4
+
+memoria:
+  # Quantas trocas (pergunta + resposta) recentes vão junto para o LLM.
+  max_trocas: 10
+
+intents_locais:
+  # Resolve comandos simples ("que horas são") sem chamar o LLM.
+  ativo: true
+
+web:
+  favoritos:
+    youtube: https://www.youtube.com
+    google: https://www.google.com
+    github: https://github.com
+    gmail: https://mail.google.com
+    whatsapp: https://web.whatsapp.com
+    netflix: https://www.netflix.com
+    chatgpt: https://chatgpt.com
+  buscadores:
+    google: https://www.google.com/search?q={termo}
+    youtube: https://www.youtube.com/results?search_query={termo}
+    wikipedia: https://pt.wikipedia.org/w/index.php?search={termo}
+
+log:
+  nivel: INFO
+  pasta: logs
+  # Se true, grava o texto do que você disse e das respostas no log.
+  gravar_transcricoes: false

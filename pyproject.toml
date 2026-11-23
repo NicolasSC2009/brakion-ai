@@ -1,0 +1,51 @@
+[project]
+name = "jarvis"
+version = "0.1.0"
+description = "Assistente pessoal por voz para Windows"
+readme = "README.md"
+requires-python = ">=3.11,<3.12"
+# As versões exatas ficam travadas no uv.lock (gerado pelo `uv sync`).
+# Aqui só declaramos o mínimo compatível com o que o código usa.
+dependencies = [
+    "openai>=1.50",
+    "pydantic>=2.8",
+    "pydantic-settings>=2.4",
+    "pyyaml>=6.0",
+]
+
+# Extras das próximas fases (voz, sistema, jogos, UI) entram aqui conforme
+# cada fase for implementada, para não instalar o que ainda não é usado.
+[project.optional-dependencies]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "ruff>=0.6",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/jarvis"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+# RUF001-003: o código é em português e usa caracteres como "º" e "–" de propósito.
+ignore = ["RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+# O system prompt é texto corrido; quebrar as linhas mudaria o texto enviado ao LLM.
+"src/jarvis/brain/prompt.py" = ["E501"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
