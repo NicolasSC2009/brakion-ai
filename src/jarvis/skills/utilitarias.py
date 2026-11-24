@@ -24,6 +24,7 @@ _GRUPOS = {
     "ditado": "digitar o que você ditar",
     "tela": "capturar e descrever a tela",
     "sistema": "bloquear, suspender, reiniciar ou desligar o computador",
+    "jogos": "jogar adivinhação, quiz, forca, jogo da velha e pedra, papel e tesoura",
 }
 
 

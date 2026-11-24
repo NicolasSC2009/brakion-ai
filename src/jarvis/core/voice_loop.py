@@ -61,6 +61,8 @@ _MS_ANTES_DO_BARGE_IN = 900
 _BLOCOS_RECENTES = int(2.0 * TAXA / TAMANHO_BLOCO)  # ~2 s
 # Tentativas seguidas sem fala (~6 s cada) antes de encerrar o ditado sozinho.
 _DITADO_MAX_SILENCIOS = 5
+# No jogo: tentativas seguidas sem resposta antes de parar de ouvir sozinho.
+_JOGO_MAX_SILENCIOS = 2
 
 
 class ModoVozIndisponivel(Exception):
@@ -139,6 +141,7 @@ class SessaoVoz:
         self.nao_perturbe = cfg.nao_perturbe
         self.ditado = False
         self._ditado_vazios = 0
+        self._jogo_silencios = 0
         self.assistente = Assistente(
             cfg,
             comp.llm,
@@ -334,7 +337,8 @@ class SessaoVoz:
         if audio is None:
             return ""
         crono = Cronometro()
-        texto = await self.stt.transcrever(audio)
+        # Num jogo, as palavras esperadas viram dica para o Whisper.
+        texto = await self.stt.transcrever(audio, self.assistente.jogos.vocabulario())
         crono.marcar("stt")
         duracao = audio.size / TAXA
         log.info("STT: %.1f s de áudio em %s", duracao, crono.resumo())
@@ -400,10 +404,26 @@ class SessaoVoz:
                 log.info("Ignorado (descansando): %r", texto)
             return
 
+        jogando = self.assistente.jogos.ativo is not None
+        if not texto and jogando and pedido.origem == "jogo":
+            # Silêncio no meio do jogo: tenta de novo uma vez, depois espera
+            # o usuário chamar (o jogo continua ativo, só para de ouvir sozinho).
+            self._jogo_silencios += 1
+            if self._jogo_silencios >= _JOGO_MAX_SILENCIOS:
+                self._jogo_silencios = 0
+                self._ir(Estado.OCIOSO)
+                await self.falar_simples(
+                    f"Vou esperar, {self.trat}. Diga Hey Jarvis quando quiser continuar o jogo."
+                )
+            else:
+                self._ir(Estado.OCIOSO)
+                self.pedir(Pedido("jogo"))
+            return
         if not texto:
             _status("(não entendi)")
             await self.falar_simples(f"Não entendi, {self.trat}. Pode repetir?")
             return
+        self._jogo_silencios = 0
         print(f"Você: {texto}")
         if comando is ComandoAtivacao.DORMIR:
             await self.dormir()
@@ -417,6 +437,9 @@ class SessaoVoz:
                 # A resposta ligou o ditado: já começa a ouvir a primeira frase.
                 self._ditado_vazios = 0
                 self.pedir(Pedido("ditado"))
+            elif self.assistente.jogos.ativo is not None:
+                # No jogo, a vez é sua: já ouve a jogada, sem precisar da wake word.
+                self.pedir(Pedido("jogo"))
 
     # ================= controle (usado pelas skills) =================
 

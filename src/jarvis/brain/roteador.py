@@ -102,6 +102,19 @@ _PALAVRAS: dict[str, tuple[str, ...]] = {
         "cancel",
     ),
     "info": ("hora", "data", "dia ", "semana"),
+    "jogos": (
+        "jog",
+        "brinc",
+        "forca",
+        "velha",
+        "quiz",
+        "adivinh",
+        "pedra",
+        "papel",
+        "tesoura",
+        "partida",
+        "jokenpo",
+    ),
     "utilitarias": ("perturb", "sabe fazer", "consegue fazer", "comando", "habilidade", "ajuda"),
 }
 PADRAO = frozenset({"apps", "web", "utilitarias"})

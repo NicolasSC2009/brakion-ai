@@ -331,7 +331,8 @@ class _STTFalso:
         self.textos = list(textos)
         self.carregado = True
 
-    async def transcrever(self, audio: np.ndarray) -> str:
+    async def transcrever(self, audio: np.ndarray, vocabulario: str | None = None) -> str:
+        self.vocabularios = [*getattr(self, "vocabularios", []), vocabulario]
         return self.textos.pop(0)
 
 

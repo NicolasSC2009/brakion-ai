@@ -87,6 +87,20 @@ _PARAR = re.compile(
     r"|nada|nao era nada|deixa)$"
 )
 
+_JOGAR = re.compile(
+    r"^(?:vamos |quero |bora |vamo |vem )?(?:jogar|joga|brincar de)"
+    r"(?: um| uma| o| a)?(?: jogo d[aeo])?(?: partida d[ae])? (?P<jogo>.+?)(?: comigo)?$"
+)
+# Ordem importa: "adivinha o meu número" é o modo inverso.
+_JOGOS: list[tuple[tuple[str, ...], str]] = [
+    (("meu numero", "numero que eu pensei", "ao contrario", "inversa"), "adivinhacao_inversa"),
+    (("adivinha",), "adivinhacao"),
+    (("quiz", "perguntas", "conhecimentos gerais"), "quiz"),
+    (("forca",), "forca"),
+    (("velha",), "velha"),
+    (("pedra", "papel", "tesoura", "jokenpo"), "pedra_papel_tesoura"),
+]
+
 # Skills cujo atalho local responde "Pronto, senhor. <mensagem>."
 _ACOES = {"abrir_site", "volume", "midia", "iniciar_ditado"}
 
@@ -138,6 +152,20 @@ def detectar_intent(
         return IntentLocal("listar_habilidades")
     if _DITADO.match(comando):
         return IntentLocal("iniciar_ditado")
+    if jogar := _JOGAR.match(comando):
+        return _intent_de_jogo(jogar["jogo"])
+    return None
+
+
+def _intent_de_jogo(descricao: str) -> IntentLocal | None:
+    """'forca' → forca; 'pedra papel e tesoura melhor de 5' → ppt com melhor_de=5."""
+    for palavras, jogo in _JOGOS:
+        if any(p in descricao for p in palavras):
+            args: dict[str, Any] = {"jogo": jogo}
+            melhor = re.search(r"melhor de (\d+)", descricao)
+            if jogo == "pedra_papel_tesoura" and melhor:
+                args["melhor_de"] = int(melhor.group(1))
+            return IntentLocal("iniciar_jogo", args)
     return None
 
 
@@ -153,6 +181,8 @@ def detectar_comando_especial(texto: str, nome_assistente: str = "jarvis") -> st
 
 def resposta_local(intent: IntentLocal, resultado: SkillResult, tratamento: str) -> str:
     """Monta a frase falada para um atalho local, no mesmo tom do LLM."""
+    if resultado.ok and resultado.dados.get("falar_literal"):
+        return resultado.mensagem
     mensagem = resultado.mensagem.rstrip(".")
     if not resultado.ok:
         return f"Desculpe, {tratamento}. {mensagem}."

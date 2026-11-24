@@ -139,6 +139,8 @@ async def modo_texto(cfg: Config, benchmark: bool) -> None:
         async for pedaco in assistente.responder(linha):
             print(pedaco, end="", flush=True)
         print()
+        if (tabuleiro := assistente.jogos.desenho()) is not None:
+            print(f"\n{tabuleiro}\n")
         if benchmark and assistente.ultimo_cronometro:
             print(f"  [tempos] {assistente.ultimo_cronometro.resumo()}")
         print()

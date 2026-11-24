@@ -26,6 +26,7 @@ from jarvis.config import Config
 from jarvis.core.intents import detectar_comando_especial, detectar_intent, resposta_local
 from jarvis.core.metrics import Cronometro
 from jarvis.core.state import Estado
+from jarvis.jogos.sessao import GerenciadorJogos
 from jarvis.skills.base import SkillContext
 from jarvis.skills.registry import REGISTRO, SkillRegistry
 
@@ -49,7 +50,11 @@ class Assistente:
         self.memoria = MemoriaCurta(cfg.memoria.max_trocas)
         self.estado = Estado.OCIOSO
         self._agora = agora
-        self.ctx = SkillContext(config=cfg, confirmar=confirmar, agora=agora, **(servicos or {}))
+        servicos = dict(servicos or {})
+        # Os jogos não dependem de nada externo: o assistente sempre tem um gerenciador.
+        servicos.setdefault("jogos", GerenciadorJogos())
+        self.ctx = SkillContext(config=cfg, confirmar=confirmar, agora=agora, **servicos)
+        self.jogos: GerenciadorJogos = self.ctx.jogos
         self.ultimo_cronometro: Cronometro | None = None
         self.ultima_resposta = ""
         self._categorias_anteriores: set[str] = set()
@@ -78,6 +83,15 @@ class Assistente:
             if especial == "repetir":
                 crono.marcar("especial")
                 yield self.ultima_resposta or f"Ainda não disse nada, {trat}."
+                return
+
+            if self.jogos.ativo is not None:
+                # Com um jogo em andamento, a fala vai para o jogo, sem LLM:
+                # "sete", "letra bê", "pedra" não são perguntas para o cérebro.
+                resposta = self.jogos.jogar(texto).texto
+                crono.marcar("jogo")
+                self.ultima_resposta = resposta
+                yield resposta
                 return
 
             intent = None
@@ -160,13 +174,22 @@ class Assistente:
                 ]
             turno.append(mensagem_assistente)
 
+            literal = None
             for chamada in chamadas:
                 log.info("Tool: %s %s", chamada.nome, chamada.argumentos)
                 resultado = await self.registro.executar(chamada.nome, chamada.argumentos, self.ctx)
                 turno.append(
                     {"role": "tool", "tool_call_id": chamada.id, "content": resultado.para_llm()}
                 )
+                if resultado.ok and resultado.dados.get("falar_literal"):
+                    literal = resultado.mensagem
             crono.marcar(f"tools_rodada_{rodada + 1}")
+            if literal is not None:
+                # Ex.: abertura de um jogo, que já explica as regras do jeito certo.
+                # Fala como está, sem gastar outra chamada ao LLM para parafrasear.
+                resposta_final = literal
+                yield resposta_final
+                break
         else:
             log.warning("LLM passou do limite de rodadas de ferramentas")
             resposta_final = f"Desculpe, {tratamento}, me enrolei nessa. Pode repetir?"

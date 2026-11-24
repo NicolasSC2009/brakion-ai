@@ -81,7 +81,12 @@ class TranscritorWhisper:
     async def carregar_async(self) -> None:
         await asyncio.to_thread(self.carregar)
 
-    def transcrever_sync(self, audio: np.ndarray) -> str:
+    def transcrever_sync(self, audio: np.ndarray, vocabulario: str | None = None) -> str:
+        """`vocabulario`: palavras esperadas agora (ex.: num jogo), usadas como dica.
+
+        O Whisper erra muito palavras soltas ("tesoura", "letra bê"); o prompt
+        inicial com o vocabulário do momento puxa o reconhecimento para elas.
+        """
         self.carregar()
         segmentos, _info = self._modelo.transcribe(
             audio.astype(np.float32),
@@ -91,9 +96,9 @@ class TranscritorWhisper:
             vad_filter=False,
             condition_on_previous_text=False,
             without_timestamps=True,
-            initial_prompt=_PROMPT_INICIAL,
+            initial_prompt=vocabulario or _PROMPT_INICIAL,
         )
         return limpar_transcricao(" ".join(s.text for s in segmentos))
 
-    async def transcrever(self, audio: np.ndarray) -> str:
-        return await asyncio.to_thread(self.transcrever_sync, audio)
+    async def transcrever(self, audio: np.ndarray, vocabulario: str | None = None) -> str:
+        return await asyncio.to_thread(self.transcrever_sync, audio, vocabulario)

@@ -4,10 +4,10 @@ Assistente pessoal para Windows que conversa em português, abre programas e sit
 controla o sistema e joga de forma básica. "Jarvis" é só o nome do assistente:
 o projeto não usa marcas, falas, vozes ou sons de nenhum personagem ou franquia.
 
-> **Estado atual: Fase 4.** Conversa por voz com wake word ("Hey Jarvis") ou push-to-talk
-> (`Ctrl+Alt+J`), barge-in, modos ativo/descansando/escuta desligada e as skills do dia a dia:
-> apps, sites, volume e mídia, clima, lembretes e timers, memória, ditado, tela e sistema
-> (com confirmação). Jogos e interface (bandeja/HUD) chegam nas próximas fases.
+> **Estado atual: Fase 5.** Conversa por voz com wake word ("Hey Jarvis") ou push-to-talk
+> (`Ctrl+Alt+J`), barge-in, modos ativo/descansando/escuta desligada, as skills do dia a dia
+> (apps, sites, volume e mídia, clima, lembretes, memória, ditado, tela e sistema) e mini-jogos
+> por voz. O agente que joga sozinho na tela e a interface (bandeja/HUD) chegam nas próximas fases.
 
 ## O que ele sabe fazer
 
@@ -23,6 +23,25 @@ o projeto não usa marcas, falas, vozes ou sons de nenhum personagem ou franquia
 | Tela | "tira um print", "o que tem na minha tela?" | Prints em `Imagens\Jarvis`. Descrever a tela **envia a imagem** ao Gemini, e só depois de você confirmar |
 | Sistema | "bloqueia a tela", "suspende o computador", "reinicia", "desliga", "cancela o desligamento" | **Tudo pede confirmação.** Reiniciar e desligar esperam 1 minuto |
 | Utilitárias | "repete", "pare"/"cancela", "o que você sabe fazer?", "liga o não perturbe" | Não perturbe: sem wake word e sem falas por conta própria (lembretes viram só notificação); o atalho continua funcionando |
+
+### Mini-jogos por voz
+
+| Jogo | Como chamar | Como jogar |
+|---|---|---|
+| Adivinhação | "vamos jogar adivinhação" | ele pensa de 1 a 100; você chuta e ele diz maior ou menor |
+| Adivinhação ao contrário | "adivinha o número que eu pensei" | você pensa; ele chuta (no máximo 7 palpites) e você diz maior, menor ou acertou. Ele percebe se as respostas se contradizem |
+| Quiz | "vamos jogar quiz" | 5 perguntas com alternativas A, B e C; responda pela letra ou pelo nome |
+| Forca | "quero jogar forca" | diga "letra A", "bê", "agá"...; ou "a palavra é ..." para chutar (errar a palavra custa 2 vidas) |
+| Jogo da velha | "vamos jogar jogo da velha" | casas de 1 a 9 como num teclado de telefone, ou "centro", "canto superior esquerdo"... Diga "como está o tabuleiro?" para ouvir as casas |
+| Pedra, papel e tesoura | "jogar pedra papel e tesoura melhor de 5" | diga sua jogada; melhor de 3 por padrão |
+
+- Durante o jogo ele **volta a ouvir sozinho** depois de cada fala, sem precisar de "Hey Jarvis".
+  Se você ficar em silêncio duas vezes, ele para de ouvir e espera você chamar; o jogo continua.
+- "Sair do jogo" encerra a qualquer momento e diz o placar.
+- As jogadas não passam pelo LLM: são instantâneas e não gastam a cota gratuita.
+- Durante o jogo, as palavras esperadas ("pedra, papel, tesoura", "letra A, letra B"...) vão
+  como dica para o Whisper, que costuma errar palavras soltas.
+- No modo texto, o tabuleiro do jogo da velha aparece desenhado no terminal.
 
 Comandos simples ("que horas são", "aumenta o volume", "como está o tempo", "pausa a música")
 são resolvidos localmente, sem chamar o LLM: respondem na hora e não gastam a cota gratuita.
@@ -142,6 +161,22 @@ próprio em `audio/effects.py`: realce de agudos, um chorus leve (o que dá o ca
 "sintético") e uma reverberação curta. Tudo ajustável em `tts.efeito` no config.yaml;
 zere os valores para ouvir a voz pura. Sem internet, a voz passa para o Piper
 (`pt_BR-faber-medium`), que roda local.
+
+Para uma versão mais grave e com mais "cara de IA", use no `config.yaml`:
+
+```yaml
+tts:
+  velocidade: "-8%"
+  tom: "-14Hz"
+  efeito:
+    reverb: 0.14
+    chorus: 0.30
+    brilho_db: 3.0
+```
+
+O projeto não usa nem imita vozes de pessoas reais, personagens ou assistentes de outras
+empresas. Para uma voz própria, use vozes de banco (edge-tts, Piper), vozes que o próprio dono
+licenciou em plataformas como ElevenLabs ou Fish Audio, ou a voz de alguém que autorize.
 
 ### Opções de linha de comando
 

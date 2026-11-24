@@ -58,6 +58,7 @@ class SkillContext:
     agendador: Any = None  # jarvis.core.scheduler.Agendador
     apps: Any = None  # jarvis.skills.apps.IndiceApps
     controle: Controle | None = None
+    jogos: Any = None  # jarvis.jogos.sessao.GerenciadorJogos
 
 
 @dataclass
