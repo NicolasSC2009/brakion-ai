@@ -1,12 +1,12 @@
 """System prompt do assistente, montado a cada pergunta.
 
-É montado de novo a cada chamada porque inclui a data/hora atual e a lista
-de skills; assim o LLM nunca trabalha com informação velha.
+É montado de novo a cada chamada porque inclui a data/hora atual, a lista
+de skills e os fatos da memória; assim o LLM nunca trabalha com informação velha.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from datetime import datetime
 
 from jarvis.config import Config
@@ -14,11 +14,18 @@ from jarvis.skills.base import Skill
 from jarvis.skills.info import formatar_data, formatar_hora
 
 
-def montar_prompt_sistema(cfg: Config, skills: Iterable[Skill], agora: datetime) -> str:
+def montar_prompt_sistema(
+    cfg: Config, skills: Iterable[Skill], agora: datetime, fatos: Sequence[str] = ()
+) -> str:
     nome = cfg.assistente.nome
     trat = cfg.assistente.tratamento
-    lista_skills = "\n".join(f"- {s.nome}: {s.descricao}" for s in skills) or "- nenhuma"
+    # As ferramentas em si vão no campo `tools` da API; aqui só os nomes, para o
+    # LLM saber o que tem em mãos sem repetir descrições (economiza tokens).
+    skills = list(skills)
+    nomes_skills = ", ".join(s.nome for s in skills) or "nenhuma neste pedido"
     favoritos = ", ".join(cfg.web.favoritos) or "nenhum"
+    memoria = "\n".join(f"- {f}" for f in fatos) or "- (nada ainda)"
+    orientacoes = _orientacoes({s.nome for s in skills}, any(s.requer_confirmacao for s in skills))
 
     return f"""Você é {nome}, o assistente pessoal que roda no computador do usuário, com Windows. Trate o usuário sempre por "{trat}".
 
@@ -32,10 +39,50 @@ Suas respostas serão lidas em voz alta, então:
 - Se não entender o pedido, peça para repetir em uma frase curta.
 - Se você consegue responder sozinho (conhecimento geral, contas, fusos horários a partir da hora atual), responda direto, sem ferramentas. Só abra sites ou faça pesquisas quando o usuário pedir isso.
 - Se não tiver certeza de um fato, diga que não tem certeza em vez de inventar.
-- Você só age no computador por meio das ferramentas abaixo. Se não houver ferramenta para um pedido, diga com educação que ainda não sabe fazer isso.
+- Você só age no computador por meio das ferramentas. Se não houver ferramenta para um pedido, diga com educação que não consegue fazer isso agora.
 
+{orientacoes}
 Contexto atual: {formatar_data(agora)}. {formatar_hora(agora)}.
+Cidade padrão do usuário: {cfg.clima.cidade} ({cfg.clima.estado}).
 Sites favoritos configurados: {favoritos}.
 
-Ferramentas disponíveis:
-{lista_skills}"""
+O que você sabe sobre o usuário (ele pediu para você lembrar):
+{memoria}
+
+Ferramentas neste pedido: {nomes_skills}."""
+
+
+# Orientação → ferramentas que a tornam relevante. Só entra no prompt o que
+# serve para o pedido atual (cada token conta no limite gratuito do Groq).
+_ORIENTACOES: list[tuple[set[str], str]] = [
+    (
+        {"criar_lembrete", "criar_timer"},
+        '- Lembretes: "me lembra de X" é sempre criar_lembrete, com o assunto no texto. Para tempo '
+        'relativo ("daqui a dez minutos", "daqui a trinta segundos") use daqui_minutos (aceita '
+        "frações); para horário use horario no formato HH:MM e, se não for hoje, data no formato "
+        "AAAA-MM-DD. Use criar_timer só quando o usuário disser timer ou cronômetro.",
+    ),
+    (
+        {"cancelar_lembrete"},
+        "- Para cancelar um lembrete sem saber o número, chame listar_lembretes primeiro.",
+    ),
+    (
+        {"lembrar_fato"},
+        "- Quando o usuário pedir para você lembrar algo sobre ele (gostos, nomes, preferências), "
+        "use lembrar_fato.",
+    ),
+    ({"clima"}, "- Clima: sem cidade, use a cidade padrão."),
+]
+_CONFIRMACAO = (
+    "- Ações sensíveis já pedem confirmação ao usuário sozinhas. Chame a ferramenta direto, sem "
+    "perguntar antes. Se o resultado disser que foi cancelada, apenas confirme que não fez nada."
+)
+
+
+def _orientacoes(nomes: set[str], tem_sensivel: bool) -> str:
+    linhas = [texto for gatilhos, texto in _ORIENTACOES if gatilhos & nomes]
+    if tem_sensivel:
+        linhas.insert(0, _CONFIRMACAO)
+    if not linhas:
+        return ""
+    return "Sobre as ferramentas:\n" + "\n".join(linhas) + "\n"

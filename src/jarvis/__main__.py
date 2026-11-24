@@ -69,10 +69,12 @@ def baixar_modelos(cfg: Config) -> None:
 
 
 async def modo_voz(cfg: Config, benchmark: bool) -> None:
+    from jarvis.core.servicos import criar_servicos
     from jarvis.core.voice_loop import ModoVozIndisponivel, SessaoVoz, criar_componentes
 
     try:
-        await SessaoVoz(cfg, criar_componentes(cfg), benchmark).executar()
+        servicos = criar_servicos(cfg)
+        await SessaoVoz(cfg, criar_componentes(cfg), benchmark, servicos).executar()
     except ModoVozIndisponivel as erro:
         log.error("Modo voz indisponível: %s", erro)
         print(f"\nNão consegui usar o áudio: {erro}")
@@ -80,9 +82,36 @@ async def modo_voz(cfg: Config, benchmark: bool) -> None:
         await modo_texto(cfg, benchmark)
 
 
+class ControleTexto:
+    """No modo texto: guarda o não perturbe e recusa o ditado (digitaria no terminal)."""
+
+    def __init__(self, nao_perturbe: bool) -> None:
+        self.nao_perturbe = nao_perturbe
+
+    def definir_nao_perturbe(self, ativo: bool) -> None:
+        self.nao_perturbe = ativo
+
+    def iniciar_ditado(self) -> bool:
+        return False
+
+
 async def modo_texto(cfg: Config, benchmark: bool) -> None:
+    from jarvis import winapi
+    from jarvis.core.servicos import criar_servicos, frase_do_lembrete
+
+    controle = ControleTexto(cfg.nao_perturbe)
+
+    async def ao_disparar(lembrete, atrasado: bool) -> None:
+        frase = frase_do_lembrete(lembrete, atrasado, cfg.assistente.tratamento)
+        print(f"\n[Lembrete] {frase}\nVocê: ", end="", flush=True)
+        await asyncio.to_thread(winapi.notificar, cfg.assistente.nome, frase)
+
+    servicos = criar_servicos(cfg, ao_disparar)
     llm = criar_llm(cfg)
-    assistente = Assistente(cfg, llm, confirmar=confirmar_por_texto)
+    assistente = Assistente(
+        cfg, llm, confirmar=confirmar_por_texto, servicos=servicos.para_skills(controle)
+    )
+    agendador = asyncio.create_task(servicos.agendador.executar())
     nome = cfg.assistente.nome
 
     aquecimento = None
@@ -115,6 +144,8 @@ async def modo_texto(cfg: Config, benchmark: bool) -> None:
         print()
     if aquecimento is not None and not aquecimento.done():
         aquecimento.cancel()
+    agendador.cancel()
+    servicos.banco.fechar()
 
 
 def main(argv: list[str] | None = None) -> int:

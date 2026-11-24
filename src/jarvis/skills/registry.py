@@ -9,6 +9,7 @@ confirmação e exceção vira mensagem amigável (o stack trace vai só para o 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import importlib
 import inspect
 import json
@@ -63,6 +64,9 @@ class SkillRegistry:
 
         if skill.requer_confirmacao:
             pergunta = skill.pergunta_confirmacao or f"Confirma a ação {nome}?"
+            # A pergunta pode citar os argumentos: "Fechar o {nome}?"
+            with contextlib.suppress(KeyError, IndexError, ValueError):
+                pergunta = pergunta.format(**args.model_dump())
             if ctx.confirmar is None or not await ctx.confirmar(pergunta):
                 log.info("Skill %s cancelada (sem confirmação)", nome)
                 return SkillResult(False, "Ação cancelada: o usuário não confirmou.")

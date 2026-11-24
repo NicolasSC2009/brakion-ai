@@ -76,6 +76,33 @@ class LLMCfg(BaseModel):
 
 class MemoriaCfg(BaseModel):
     max_trocas: int = Field(default=10, ge=0)
+    # Fatos que você pediu para ele lembrar (vão no system prompt).
+    max_fatos: int = Field(default=50, ge=0)
+    banco: str = "data/jarvis.db"
+
+
+class AppsCfg(BaseModel):
+    # Nome falado → comando no PATH ou caminho de um executável/atalho.
+    # O que não estiver aqui é procurado no Menu Iniciar (com busca aproximada).
+    atalhos: dict[str, str] = Field(default_factory=dict)
+    # Nome falado → nome do processo, para fechar apps.
+    processos: dict[str, str] = Field(default_factory=dict)
+    # 0 a 100: quão parecido o nome falado precisa ser do nome do app.
+    similaridade_minima: int = Field(default=80, ge=50, le=100)
+
+
+class ClimaCfg(BaseModel):
+    cidade: str = "Içara"
+    estado: str = "Santa Catarina"
+    # Opcional: coordenadas exatas (senão, busca a cidade no Open-Meteo).
+    latitude: float | None = None
+    longitude: float | None = None
+
+
+class VisaoCfg(BaseModel):
+    # Provedor (de llm.provedores) usado para descrever a tela. Precisa aceitar imagens.
+    provedor: str = "gemini"
+    modelo: str = "gemini-3.5-flash"
 
 
 class IntentsCfg(BaseModel):
@@ -190,6 +217,12 @@ class Config(BaseModel):
     memoria: MemoriaCfg = Field(default_factory=MemoriaCfg)
     intents_locais: IntentsCfg = Field(default_factory=IntentsCfg)
     web: WebCfg = Field(default_factory=WebCfg)
+    apps: AppsCfg = Field(default_factory=AppsCfg)
+    clima: ClimaCfg = Field(default_factory=ClimaCfg)
+    visao: VisaoCfg = Field(default_factory=VisaoCfg)
+    # Não perturbe: sem falas por conta própria (lembretes viram só notificação)
+    # e sem wake word; o atalho continua funcionando.
+    nao_perturbe: bool = False
     audio: AudioCfg = Field(default_factory=AudioCfg)
     vad: VADCfg = Field(default_factory=VADCfg)
     stt: STTCfg = Field(default_factory=STTCfg)

@@ -14,7 +14,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
-from typing import TYPE_CHECKING, Any, get_type_hints
+from typing import TYPE_CHECKING, Any, Protocol, get_type_hints
 
 from pydantic import BaseModel, ConfigDict, create_model
 
@@ -29,15 +29,35 @@ class Risco(StrEnum):
     ALTO = "alto"
 
 
+class Controle(Protocol):
+    """O que a sessão (voz ou texto) oferece às skills."""
+
+    nao_perturbe: bool
+
+    def definir_nao_perturbe(self, ativo: bool) -> None: ...
+
+    def iniciar_ditado(self) -> bool:
+        """Entra no modo ditado. False = este modo não suporta ditado."""
+        ...
+
+
 @dataclass
 class SkillContext:
-    """O que uma skill pode usar do resto do sistema."""
+    """O que uma skill pode usar do resto do sistema.
+
+    Os serviços são opcionais: uma skill que precisa de um que não existe
+    responde "indisponível" em vez de quebrar (útil nos testes e no modo texto).
+    """
 
     config: Config
     # Pergunta ao usuário e devolve True se ele confirmou. None = não há como confirmar.
     confirmar: Callable[[str], Awaitable[bool]] | None = None
     # Injetável para que os testes controlem "agora".
     agora: Callable[[], datetime] = datetime.now
+    banco: Any = None  # jarvis.core.db.Banco
+    agendador: Any = None  # jarvis.core.scheduler.Agendador
+    apps: Any = None  # jarvis.skills.apps.IndiceApps
+    controle: Controle | None = None
 
 
 @dataclass

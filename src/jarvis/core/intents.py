@@ -38,6 +38,57 @@ _ABRIR = re.compile(
     r"^(?:abre|abrir|abra|entra no|entra na|vai no|vai na) "
     r"(?:o |a )?(?:site (?:do |da |de )?)?(?P<alvo>.+)$"
 )
+_SOM = r"(?:o |um pouco o )?(?:volume|som)(?: um pouco)?"
+_VOLUME_MAIS = re.compile(rf"^(?:aumenta|aumentar|aumente|sobe|subir|suba) {_SOM}$")
+_VOLUME_MENOS = re.compile(
+    rf"^(?:abaixa|abaixar|abaixe|diminui|diminuir|diminua|baixa|baixar|baixe) {_SOM}$"
+)
+_VOLUME_EM = re.compile(
+    r"^(?:(?:coloca|coloque|poe|bota|deixa|muda|ajusta) (?:o )?)?volume "
+    r"(?:em|no|para|pra|a) (?P<n>\d{1,3})(?: por cento)?$"
+)
+_MUDO = re.compile(
+    r"^(?:muta|mutar|silencia|silenciar)(?: o (?:som|volume|computador))?$"
+    r"|^(?:modo )?mudo$|^(?:coloca|poe|bota) no mudo$"
+)
+_TIRAR_MUDO = re.compile(
+    r"^(?:desmuta|desmutar|tira do mudo|tirar do mudo|volta o som|liga o som)$"
+)
+_TOCAR_PAUSAR = re.compile(
+    r"^(?:pausa|pausar|pause|play|toca|tocar|continua|continuar|despausa|retoma)"
+    r"(?: (?:a |o )?(?:musica|video|som))?$|^para (?:a |o )?(?:musica|video)$"
+)
+_PROXIMA = re.compile(r"^(?:proxima|pula|pular|passa)(?: (?:a )?(?:musica|faixa))?$")
+_ANTERIOR = re.compile(
+    r"^(?:volta|voltar)(?: a)? (?:musica|faixa)$|^(?:musica|faixa) anterior$|^anterior$"
+)
+_CLIMA_AGORA = re.compile(
+    r"^(?:como (?:esta|ta) o (?:tempo|clima)(?: hoje| agora)?"
+    r"|qual (?:e )?a previsao(?: do tempo)?(?: para hoje| de hoje| pra hoje)?"
+    r"|previsao do tempo|vai chover(?: hoje)?|qual (?:e )?a temperatura(?: agora| la fora)?)$"
+)
+_CLIMA_AMANHA = re.compile(
+    r"^(?:vai chover amanha|como vai (?:estar|ficar|ser) o tempo amanha"
+    r"|qual (?:e )?a previsao (?:para|de|pra) amanha|previsao (?:para|de|pra) amanha)$"
+)
+_HABILIDADES = re.compile(
+    r"^(?:o que (?:voce|vc) (?:sabe|consegue|pode) fazer|quais (?:sao )?(?:os )?seus comandos"
+    r"|me ajuda|ajuda)$"
+)
+_DITADO = re.compile(
+    r"^(?:(?:entra no |liga o |ativa o )?modo ditado|iniciar ditado|inicia o ditado"
+    r"|comecar ditado|comeca o ditado|vamos ditar)$"
+)
+_REPETIR = re.compile(
+    r"^(?:repete|repetir|repita|pode repetir|repete por favor|o que (?:voce )?disse|nao ouvi)$"
+)
+_PARAR = re.compile(
+    r"^(?:para|pare|parar|chega|cancela|cancelar|esquece|deixa pra la|silencio|quieto"
+    r"|nada|nao era nada|deixa)$"
+)
+
+# Skills cujo atalho local responde "Pronto, senhor. <mensagem>."
+_ACOES = {"abrir_site", "volume", "midia", "iniciar_ditado"}
 
 
 def normalizar_comando(texto: str, nome_assistente: str = "jarvis") -> str:
@@ -62,16 +113,55 @@ def detectar_intent(
     # Só atalha favoritos conhecidos; "abre o site da faculdade" vai para o LLM.
     if abrir and buscar_favorito(abrir.group("alvo"), favoritos):
         return IntentLocal("abrir_site", {"site": abrir.group("alvo")})
+
+    if _VOLUME_MAIS.match(comando):
+        return IntentLocal("volume", {"acao": "aumentar"})
+    if _VOLUME_MENOS.match(comando):
+        return IntentLocal("volume", {"acao": "diminuir"})
+    if volume_em := _VOLUME_EM.match(comando):
+        return IntentLocal("volume", {"acao": "definir", "valor": min(100, int(volume_em["n"]))})
+    if _MUDO.match(comando):
+        return IntentLocal("volume", {"acao": "mudo"})
+    if _TIRAR_MUDO.match(comando):
+        return IntentLocal("volume", {"acao": "tirar_mudo"})
+    if _TOCAR_PAUSAR.match(comando):
+        return IntentLocal("midia", {"acao": "tocar_pausar"})
+    if _PROXIMA.match(comando):
+        return IntentLocal("midia", {"acao": "proxima"})
+    if _ANTERIOR.match(comando):
+        return IntentLocal("midia", {"acao": "anterior"})
+    if _CLIMA_AGORA.match(comando):
+        return IntentLocal("clima", {"quando": "agora"})
+    if _CLIMA_AMANHA.match(comando):
+        return IntentLocal("clima", {"quando": "amanha"})
+    if _HABILIDADES.match(comando):
+        return IntentLocal("listar_habilidades")
+    if _DITADO.match(comando):
+        return IntentLocal("iniciar_ditado")
+    return None
+
+
+def detectar_comando_especial(texto: str, nome_assistente: str = "jarvis") -> str | None:
+    """'repetir' ou 'parar' (não são skills: mexem na própria conversa)."""
+    comando = normalizar_comando(texto, nome_assistente)
+    if _REPETIR.match(comando):
+        return "repetir"
+    if _PARAR.match(comando):
+        return "parar"
     return None
 
 
 def resposta_local(intent: IntentLocal, resultado: SkillResult, tratamento: str) -> str:
     """Monta a frase falada para um atalho local, no mesmo tom do LLM."""
+    mensagem = resultado.mensagem.rstrip(".")
     if not resultado.ok:
-        return f"Desculpe, {tratamento}. {resultado.mensagem}."
-    if intent.skill == "abrir_site":
-        return f"Pronto, {tratamento}. {_maiuscula(resultado.mensagem)}."
-    return f"{resultado.mensagem}, {tratamento}."
+        return f"Desculpe, {tratamento}. {mensagem}."
+    acao = intent.skill in _ACOES and intent.args.get("acao") != "consultar"
+    if acao:
+        if not mensagem or mensagem == "Pronto":
+            return f"Pronto, {tratamento}."
+        return f"Pronto, {tratamento}. {_maiuscula(mensagem)}."
+    return f"{mensagem}, {tratamento}."
 
 
 def _maiuscula(texto: str) -> str:

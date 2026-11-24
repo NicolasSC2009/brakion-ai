@@ -1,0 +1,93 @@
+"""Captura de tela e descrição da tela por um modelo com visão.
+
+`descrever_tela` só roda quando você pede E confirma: a imagem da tela vai
+para a API do provedor de visão (Google, por padrão). Nunca é automático.
+"""
+
+from __future__ import annotations
+
+import base64
+import io
+import logging
+from pathlib import Path
+
+from jarvis.skills.base import Risco, SkillContext, SkillResult, skill
+
+log = logging.getLogger(__name__)
+
+LARGURA_MAXIMA_VISAO = 1280
+
+
+def pasta_capturas() -> Path:
+    return Path.home() / "Pictures" / "Jarvis"
+
+
+def capturar_imagem():  # -> PIL.Image.Image
+    import mss
+    from PIL import Image
+
+    with mss.mss() as tela:
+        monitor = tela.monitors[1]  # monitor principal
+        bruto = tela.grab(monitor)
+        return Image.frombytes("RGB", bruto.size, bruto.bgra, "raw", "BGRX")
+
+
+@skill("capturar_tela")
+def capturar_tela(ctx: SkillContext) -> SkillResult:
+    """Tira um print da tela principal e salva em Imagens/Jarvis."""
+    imagem = capturar_imagem()
+    pasta = pasta_capturas()
+    pasta.mkdir(parents=True, exist_ok=True)
+    arquivo = pasta / f"captura_{ctx.agora():%Y%m%d_%H%M%S}.png"
+    imagem.save(arquivo)
+    return SkillResult(True, "Captura salva na pasta Imagens, Jarvis", {"arquivo": str(arquivo)})
+
+
+def imagem_para_data_uri(imagem) -> str:
+    """Reduz para no máximo 1280 px de largura e codifica em JPEG (menos dados enviados)."""
+    copia = imagem.copy()
+    copia.thumbnail((LARGURA_MAXIMA_VISAO, LARGURA_MAXIMA_VISAO))
+    buffer = io.BytesIO()
+    copia.convert("RGB").save(buffer, format="JPEG", quality=70)
+    return "data:image/jpeg;base64," + base64.b64encode(buffer.getvalue()).decode()
+
+
+@skill(
+    "descrever_tela",
+    risco=Risco.MEDIO,
+    requer_confirmacao=True,
+    pergunta_confirmacao="Vou enviar uma imagem da sua tela para a API analisar. Confirma?",
+)
+async def descrever_tela(ctx: SkillContext) -> SkillResult:
+    """Descreve o que está na tela (envia uma imagem da tela para a API; só se pedirem)."""
+    from openai import AsyncOpenAI, OpenAIError
+
+    cfg = ctx.config
+    provedor = cfg.llm.provedores.get(cfg.visao.provedor)
+    chave = cfg.segredos.chave(provedor.chave_env) if provedor else None
+    if provedor is None or (provedor.chave_env and not chave):
+        return SkillResult(False, "A descrição de tela precisa de uma chave do provedor de visão.")
+    uri = imagem_para_data_uri(capturar_imagem())
+    cliente = AsyncOpenAI(base_url=provedor.base_url, api_key=chave or "sem-chave", timeout=40)
+    try:
+        resposta = await cliente.chat.completions.create(
+            model=cfg.visao.modelo,
+            messages=[
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "Descreva em português do Brasil, em no máximo três frases "
+                            "curtas e sem markdown, o que aparece nesta captura de tela.",
+                        },
+                        {"type": "image_url", "image_url": {"url": uri}},
+                    ],
+                }
+            ],
+        )
+    except OpenAIError as erro:
+        log.warning("Descrição de tela falhou: %s", type(erro).__name__)
+        return SkillResult(False, "Não consegui analisar a tela agora.")
+    texto = (resposta.choices[0].message.content or "").strip()
+    return SkillResult(bool(texto), texto or "O modelo não descreveu a tela.")

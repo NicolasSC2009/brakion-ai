@@ -38,7 +38,7 @@ class AcumuladorToolCalls:
     """
 
     def __init__(self) -> None:
-        self._chamadas: list[dict[str, str]] = []
+        self._chamadas: list[dict[str, Any]] = []
         self._por_index: dict[int, int] = {}
 
     def adicionar(self, deltas: list[Any]) -> None:
@@ -53,7 +53,7 @@ class AcumuladorToolCalls:
                 if novo_id and atual["id"] and novo_id != atual["id"]:
                     posicao = None
             if posicao is None:
-                self._chamadas.append({"id": "", "nome": "", "argumentos": ""})
+                self._chamadas.append({"id": "", "nome": "", "argumentos": "", "extra": {}})
                 posicao = len(self._chamadas) - 1
                 if index is not None:
                     self._por_index[index] = posicao
@@ -66,6 +66,11 @@ class AcumuladorToolCalls:
                     atual["nome"] += funcao.name
                 if getattr(funcao, "arguments", None):
                     atual["argumentos"] += funcao.arguments
+            # Campos fora do padrão OpenAI (ex.: assinatura de raciocínio do Gemini)
+            # precisam voltar intactos na mensagem seguinte.
+            extras = getattr(delta, "model_extra", None)
+            if isinstance(extras, dict):
+                atual["extra"].update(extras)
 
     def __bool__(self) -> bool:
         return bool(self._chamadas)
@@ -76,6 +81,7 @@ class AcumuladorToolCalls:
                 id=c["id"] or f"chamada_{i}",
                 nome=c["nome"],
                 argumentos=c["argumentos"] or "{}",
+                extra=dict(c["extra"]),
             )
             for i, c in enumerate(self._chamadas)
             if c["nome"]
@@ -100,6 +106,7 @@ class ProvedorOpenAICompat:
         self.temperatura = temperatura
         self.esforco_raciocinio = esforco_raciocinio
         self._disponivel = api_key is not None or not precisa_chave
+        self._eh_gemini = "generativelanguage.googleapis.com" in base_url
         # max_retries=0: quem decide retry e fallback é o LLMComFallback.
         self._cliente = cliente or AsyncOpenAI(
             base_url=base_url,
@@ -114,6 +121,8 @@ class ProvedorOpenAICompat:
     async def stream(
         self, mensagens: list[Mensagem], ferramentas: list[dict[str, Any]]
     ) -> AsyncIterator[Evento]:
+        if self._eh_gemini:
+            mensagens = preparar_para_gemini(mensagens)
         parametros: dict[str, Any] = {
             "model": self.modelo,
             "messages": mensagens,
@@ -146,13 +155,53 @@ class ProvedorOpenAICompat:
             openai.APIConnectionError,
             openai.InternalServerError,
         ) as erro:
-            raise LLMErroTransitorio(_descrever(erro)) from erro
+            raise LLMErroTransitorio(_descrever(erro), _retry_after(erro)) from erro
         except openai.APIError as erro:
             # 401 (chave inválida), 404 (modelo não existe), 400 (pedido rejeitado)...
             raise LLMErroDefinitivo(_descrever(erro)) from erro
 
         if acumulador:
             yield ChamadasFerramenta(acumulador.finalizar())
+
+
+# Valor documentado pelo Google para chamadas de ferramenta que vieram de outro
+# modelo (sem assinatura de raciocínio do Gemini).
+ASSINATURA_EXTERNA = "skip_thought_signature_validator"
+
+
+def preparar_para_gemini(mensagens: list[Mensagem]) -> list[Mensagem]:
+    """Põe a assinatura "externa" nas chamadas de ferramenta que não têm a do Gemini.
+
+    Acontece quando o Groq chama uma ferramenta e o Gemini assume a rodada
+    seguinte (ex.: o Groq bateu o limite no meio da resposta). Sem isso o
+    Gemini 3.x responde HTTP 400.
+    """
+    preparadas: list[Mensagem] = []
+    for mensagem in mensagens:
+        chamadas = mensagem.get("tool_calls")
+        if not chamadas:
+            preparadas.append(mensagem)
+            continue
+        novas = []
+        for chamada in chamadas:
+            if "extra_content" not in chamada:
+                chamada = {
+                    **chamada,
+                    "extra_content": {"google": {"thought_signature": ASSINATURA_EXTERNA}},
+                }
+            novas.append(chamada)
+        preparadas.append({**mensagem, "tool_calls": novas})
+    return preparadas
+
+
+def _retry_after(erro: Exception) -> float | None:
+    """Segundos pedidos pelo provedor no cabeçalho Retry-After (o Groq informa no 429)."""
+    resposta = getattr(erro, "response", None)
+    valor = resposta.headers.get("retry-after") if resposta is not None else None
+    try:
+        return float(valor) if valor is not None else None
+    except ValueError:
+        return None
 
 
 def _descrever(erro: Exception) -> str:

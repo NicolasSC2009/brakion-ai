@@ -9,7 +9,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 log = logging.getLogger(__name__)
@@ -22,6 +22,10 @@ class ToolCall:
     id: str
     nome: str
     argumentos: str  # JSON em texto, exatamente como o LLM mandou
+    # Campos extras do provedor que precisam voltar na próxima mensagem.
+    # Ex.: o Gemini 3.x manda `extra_content.google.thought_signature` e recusa
+    # (HTTP 400) a rodada seguinte se ele não for devolvido.
+    extra: dict[str, Any] = field(default_factory=dict, compare=False)
 
 
 @dataclass(frozen=True)
@@ -43,6 +47,11 @@ class LLMErro(Exception):
 
 class LLMErroTransitorio(LLMErro):
     """Vale tentar de novo no mesmo provedor (rate limit, timeout, queda de rede)."""
+
+    def __init__(self, mensagem: str, espera_s: float | None = None) -> None:
+        super().__init__(mensagem)
+        # Quanto o provedor pediu para esperar (cabeçalho Retry-After), se informou.
+        self.espera_s = espera_s
 
 
 class LLMErroDefinitivo(LLMErro):
@@ -66,6 +75,9 @@ class LLMComFallback:
     parte da resposta já foi mostrada/falada, trocar geraria uma resposta
     remendada de dois modelos diferentes. Nesse caso o erro sobe.
     """
+
+    # Retry-After acima disso: troca de provedor em vez de esperar.
+    ESPERA_MAXIMA_S = 4.0
 
     def __init__(
         self,
@@ -108,5 +120,17 @@ class LLMComFallback:
                     ultima = tentativa == self.max_tentativas - 1
                     if isinstance(erro, LLMErroDefinitivo) or ultima:
                         break
-                    await self._dormir(self.espera_base_s * 2**tentativa)
+                    espera = self.espera_base_s * 2**tentativa
+                    pedida = getattr(erro, "espera_s", None)
+                    if pedida is not None:
+                        if pedida > self.ESPERA_MAXIMA_S:
+                            # Esperar 20 s calado é pior do que usar outro provedor.
+                            log.info(
+                                "%s pediu %.0f s de espera; indo para o próximo",
+                                provedor.nome,
+                                pedida,
+                            )
+                            break
+                        espera = max(espera, pedida)
+                    await self._dormir(espera)
         raise LLMErro("Nenhum provedor de LLM respondeu. " + "; ".join(falhas))

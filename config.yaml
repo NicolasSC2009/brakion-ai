@@ -13,7 +13,9 @@ llm:
       base_url: https://api.groq.com/openai/v1
       # Modelos disponíveis na sua conta: python -m jarvis --listar-modelos
       modelo: openai/gpt-oss-120b
-      esforco_raciocinio: low
+      # "low" é mais rápido, mas nos testes da F4 o gpt-oss às vezes respondia com
+      # texto duplicado ou truncado; "medium" ficou consistente e custa ~0,3 s a mais.
+      esforco_raciocinio: medium
       chave_env: GROQ_API_KEY
     gemini:
       base_url: https://generativelanguage.googleapis.com/v1beta/openai/
@@ -39,7 +41,46 @@ llm:
 
 memoria:
   # Quantas trocas (pergunta + resposta) recentes vão junto para o LLM.
-  max_trocas: 10
+  # Cada troca custa tokens; o Groq grátis permite 8 mil por minuto.
+  max_trocas: 6
+  # Fatos que você pediu para ele lembrar ("lembre que meu time é o Criciúma").
+  max_fatos: 50
+  banco: data/jarvis.db
+
+apps:
+  # Nome falado → comando ou caminho. O resto é procurado no Menu Iniciar
+  # (inclui apps da Microsoft Store), com busca aproximada.
+  atalhos:
+    vscode: code
+    terminal: wt
+  # Nome falado → processo, para "fecha o X".
+  processos:
+    chrome: chrome.exe
+    navegador: chrome.exe
+    vscode: Code.exe
+    spotify: Spotify.exe
+    discord: Discord.exe
+    steam: steam.exe
+    whatsapp: WhatsApp.exe
+    bloco de notas: Notepad.exe
+    calculadora: CalculatorApp.exe
+  similaridade_minima: 80
+
+clima:
+  cidade: Içara
+  estado: Santa Catarina
+  # Coordenadas do centro de Içara (evitam uma busca a cada pedido).
+  latitude: -28.7131
+  longitude: -49.3089
+
+visao:
+  # Só usado quando você pede "o que tem na minha tela?" (e confirma o envio).
+  provedor: gemini
+  modelo: gemini-3.5-flash
+
+# Não perturbe: sem falas por conta própria (lembretes viram só notificação)
+# e sem wake word. O atalho continua funcionando. Também dá para ligar por voz.
+nao_perturbe: false
 
 intents_locais:
   # Resolve comandos simples ("que horas são") sem chamar o LLM.

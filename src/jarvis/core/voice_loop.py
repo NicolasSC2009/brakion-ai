@@ -25,6 +25,7 @@ from typing import Any
 
 import numpy as np
 
+from jarvis import winapi
 from jarvis.audio.bargein import PortaoEco
 from jarvis.audio.capture import Bloco, Microfone, MicrofoneIndisponivel
 from jarvis.audio.devices import DispositivoNaoEncontrado, resolver_dispositivo
@@ -44,17 +45,22 @@ from jarvis.brain.llm import LLMComFallback
 from jarvis.config import PASTA_MODELOS, Config
 from jarvis.core.activation import ComandoAtivacao, detectar_comando_ativacao
 from jarvis.core.assistant import Assistente
+from jarvis.core.db import Lembrete
 from jarvis.core.hotkeys import Atalhos
 from jarvis.core.metrics import Cronometro
+from jarvis.core.servicos import Servicos, frase_do_lembrete
 from jarvis.core.speaker import Falador
 from jarvis.core.state import Ativacao, Estado, MaquinaEstados, TransicaoInvalida
 from jarvis.safety.confirm import eh_confirmacao
+from jarvis.skills.ditado import eh_fim_do_ditado, preparar_ditado
 
 log = logging.getLogger(__name__)
 
 # Áudio guardado antes do disparo do barge-in: o começo da sua frase.
 _MS_ANTES_DO_BARGE_IN = 900
 _BLOCOS_RECENTES = int(2.0 * TAXA / TAMANHO_BLOCO)  # ~2 s
+# Tentativas seguidas sem fala (~6 s cada) antes de encerrar o ditado sozinho.
+_DITADO_MAX_SILENCIOS = 5
 
 
 class ModoVozIndisponivel(Exception):
@@ -112,17 +118,35 @@ class Pedido:
 
 
 class SessaoVoz:
-    def __init__(self, cfg: Config, comp: Componentes, benchmark: bool = False) -> None:
+    def __init__(
+        self,
+        cfg: Config,
+        comp: Componentes,
+        benchmark: bool = False,
+        servicos: Servicos | None = None,
+    ) -> None:
         self.cfg = cfg
         self.comp = comp
         self.benchmark = benchmark
+        self.servicos = servicos
         self.maquina = MaquinaEstados()
         self.microfone = comp.microfone
         self.reprodutor = comp.reprodutor
         self.tts = comp.tts
         self.stt = comp.stt
         self.falador = Falador(comp.tts, comp.reprodutor)
-        self.assistente = Assistente(cfg, comp.llm, confirmar=self.confirmar_por_voz)
+        # Controle (lido pelas skills): não perturbe e ditado.
+        self.nao_perturbe = cfg.nao_perturbe
+        self.ditado = False
+        self._ditado_vazios = 0
+        self.assistente = Assistente(
+            cfg,
+            comp.llm,
+            confirmar=self.confirmar_por_voz,
+            servicos=servicos.para_skills(self) if servicos else {"controle": self},
+        )
+        if servicos is not None:
+            servicos.agendador.ao_disparar = self.ao_disparar_lembrete
         b = cfg.barge_in
         self.portao = PortaoEco(b.margem_db, b.fala_minima_ms, b.limiar_vad, b.piso_rms)
 
@@ -194,7 +218,8 @@ class SessaoVoz:
         self._estava_falando = falando
 
         wake = self.comp.wake
-        if wake is not None:
+        # Não perturbe desliga a wake word; o atalho continua funcionando.
+        if wake is not None and not self.nao_perturbe:
             # Alimenta sempre (o modelo depende do histórico), mas só age quando faz sentido.
             nota = wake.alimentar(bloco)
             pode_agir = self.maquina.estado is Estado.OCIOSO or (
@@ -294,7 +319,7 @@ class SessaoVoz:
         self._pedido_pendente = False
         self._ir(Estado.OUVINDO)
         self._encerrar_gravacao.clear()
-        if self.cfg.audio.bipe and pedido.origem != "barge":
+        if self.cfg.audio.bipe and pedido.origem not in ("barge", "ditado"):
             # Sem esperar o bipe acabar: depois da wake word você já pode estar
             # falando o comando ("Hey Jarvis, que horas são").
             self.falador.tocar_efeito(self._bipe)
@@ -359,6 +384,9 @@ class SessaoVoz:
         if self.maquina.ativacao is Ativacao.DESLIGADO:
             self._pedido_pendente = False
             return
+        if self.ditado and self.maquina.ativacao is Ativacao.ATIVO:
+            await self._passo_do_ditado(pedido)
+            return
         dormindo = self.maquina.ativacao is Ativacao.DORMINDO
         texto = await self.ouvir(pedido)
         comando = detectar_comando_ativacao(texto, self.cfg.assistente.nome)
@@ -385,6 +413,69 @@ class SessaoVoz:
             await self.falar_simples(f"Já estou aqui, {self.trat}.")
         else:
             await self.responder(texto)
+            if self.ditado:
+                # A resposta ligou o ditado: já começa a ouvir a primeira frase.
+                self._ditado_vazios = 0
+                self.pedir(Pedido("ditado"))
+
+    # ================= controle (usado pelas skills) =================
+
+    def definir_nao_perturbe(self, ativo: bool) -> None:
+        self.nao_perturbe = ativo
+        _status(
+            "(não perturbe ligado: sem wake word e sem falas por conta própria)"
+            if ativo
+            else "(não perturbe desligado)"
+        )
+
+    def iniciar_ditado(self) -> bool:
+        self.ditado = True
+        return True
+
+    async def _passo_do_ditado(self, pedido: Pedido) -> None:
+        """No ditado, cada frase ouvida é digitada na janela em foco."""
+        texto = await self.ouvir(pedido)
+        if not texto:
+            self._ir(Estado.OCIOSO)
+            self._ditado_vazios += 1
+            if self._ditado_vazios >= _DITADO_MAX_SILENCIOS:
+                self.ditado = False
+                await self.falar_simples(f"Encerrei o ditado por falta de fala, {self.trat}.")
+            else:
+                self.pedir(Pedido("ditado"))
+            return
+        self._ditado_vazios = 0
+        if eh_fim_do_ditado(texto):
+            self.ditado = False
+            self._ir(Estado.OCIOSO)
+            await self.falar_simples(f"Ditado encerrado, {self.trat}.")
+            return
+        print(f"  [ditado] {texto}")
+        try:
+            await asyncio.to_thread(winapi.digitar, preparar_ditado(texto))
+        except OSError as erro:
+            log.error("Ditado: %s", erro)
+            self.ditado = False
+            self._ir(Estado.OCIOSO)
+            await self.falar_simples(f"Não consegui digitar nessa janela, {self.trat}.")
+            return
+        self._ir(Estado.OCIOSO)
+        self.pedir(Pedido("ditado"))
+
+    # ================= lembretes =================
+
+    async def ao_disparar_lembrete(self, lembrete: Lembrete, atrasado: bool) -> None:
+        frase = frase_do_lembrete(lembrete, atrasado, self.trat)
+        await asyncio.to_thread(winapi.notificar, self.cfg.assistente.nome, frase)
+        if self.nao_perturbe or self.maquina.ativacao is not Ativacao.ATIVO:
+            log.info("Lembrete só como notificação: %s", lembrete.texto)
+            return
+        # Não atropela uma conversa: espera ficar ocioso (até 2 minutos).
+        for _ in range(240):
+            if self.maquina.estado is Estado.OCIOSO and not self.falador.falando:
+                break
+            await asyncio.sleep(0.5)
+        await self.falar_simples(frase)
 
     # ================= ciclo principal =================
 
@@ -413,6 +504,8 @@ class SessaoVoz:
             atalhos.registrar(self.cfg.atalhos.ativacao, self.ao_apertar_ativacao)
             atalhos.iniciar()
             self._iniciar_escuta()
+            if self.servicos is not None:
+                self._em_segundo_plano(self.servicos.agendador.executar())
 
             falar = self.cfg.atalhos.falar.upper()
             print("\nModo voz ativo.")

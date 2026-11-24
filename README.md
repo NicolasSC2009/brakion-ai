@@ -4,11 +4,45 @@ Assistente pessoal para Windows que conversa em português, abre programas e sit
 controla o sistema e joga de forma básica. "Jarvis" é só o nome do assistente:
 o projeto não usa marcas, falas, vozes ou sons de nenhum personagem ou franquia.
 
-> **Estado atual: Fase 3.** Conversa por voz com wake word ("Hey Jarvis") ou push-to-talk
-> (`Ctrl+Alt+J`), interrupção falando por cima (barge-in), modos ativo/descansando/escuta
-> desligada, LLM em streaming com ferramentas (hora, data, abrir site, pesquisar) e fallback
-> automático entre provedores de LLM e de voz. Skills de sistema, jogos e interface chegam nas
-> próximas fases.
+> **Estado atual: Fase 4.** Conversa por voz com wake word ("Hey Jarvis") ou push-to-talk
+> (`Ctrl+Alt+J`), barge-in, modos ativo/descansando/escuta desligada e as skills do dia a dia:
+> apps, sites, volume e mídia, clima, lembretes e timers, memória, ditado, tela e sistema
+> (com confirmação). Jogos e interface (bandeja/HUD) chegam nas próximas fases.
+
+## O que ele sabe fazer
+
+| Área | Exemplos | Observações |
+|---|---|---|
+| Apps | "abre o Spotify", "abre a calculadora", "fecha o Chrome" | Procura no Menu Iniciar (inclui apps da Store) com busca aproximada. Fechar pede confirmação e nunca força: o app pode perguntar se você quer salvar |
+| Web | "abre o YouTube", "pesquisa receita de bolo no YouTube" | Só abre `http/https` |
+| Volume e mídia | "aumenta o volume", "volume em 30", "muta", "pausa a música", "próxima" | As teclas de mídia funcionam com Spotify, YouTube etc. |
+| Hora, data e clima | "que horas são", "como está o tempo", "vai chover amanhã em Floripa?" | Clima pelo Open-Meteo (grátis, sem chave); cidade padrão Içara |
+| Lembretes e timers | "me lembra de ligar pra mãe daqui a 10 minutos", "me lembra amanhã às 9 da reunião", "timer de 5 minutos", "quais lembretes eu tenho?", "cancela o lembrete 3" | Ficam no SQLite (`data/jarvis.db`) e sobrevivem a reinícios; avisa por voz e por notificação do Windows |
+| Memória | "lembre que meu time é o Criciúma", "o que você sabe sobre mim?", "esquece o que eu disse sobre o time" | Os fatos vão para o contexto de toda conversa. Apagar pede confirmação |
+| Ditado | "modo ditado" → fale → "nova linha" → "fim do ditado"; "digita meu e-mail fulano@exemplo.com" | Digita na janela em foco (clique onde quer escrever antes). Só no modo voz |
+| Tela | "tira um print", "o que tem na minha tela?" | Prints em `Imagens\Jarvis`. Descrever a tela **envia a imagem** ao Gemini, e só depois de você confirmar |
+| Sistema | "bloqueia a tela", "suspende o computador", "reinicia", "desliga", "cancela o desligamento" | **Tudo pede confirmação.** Reiniciar e desligar esperam 1 minuto |
+| Utilitárias | "repete", "pare"/"cancela", "o que você sabe fazer?", "liga o não perturbe" | Não perturbe: sem wake word e sem falas por conta própria (lembretes viram só notificação); o atalho continua funcionando |
+
+Comandos simples ("que horas são", "aumenta o volume", "como está o tempo", "pausa a música")
+são resolvidos localmente, sem chamar o LLM: respondem na hora e não gastam a cota gratuita.
+
+### Confirmações
+
+Ações sensíveis perguntam antes ("Desligar o computador em um minuto?"). Só um "sim" claro
+("sim", "confirmo", "pode") confirma; qualquer outra resposta, ou silêncio, cancela.
+
+### Limites dos planos gratuitos (importante)
+
+- **Groq:** 8.000 tokens por minuto e 1.000 pedidos por dia. Para caber nisso, o Jarvis manda
+  ao LLM só as ferramentas relevantes para cada pedido (`brain/roteador.py`) e guarda na memória
+  só a pergunta e a resposta final. Mesmo assim, várias perguntas seguidas em poucos segundos
+  podem bater o limite; aí ele espera o tempo que o Groq pede ou passa para o próximo provedor.
+- **Gemini:** a cota diária gratuita do `gemini-3.5-flash` é pequena e acabou durante os testes.
+  Quando acaba, a descrição de tela para de funcionar até o dia seguinte e o fallback pula
+  direto para o Ollama.
+- **Ollama (7B):** funciona offline, mas é bem menos confiável com ferramentas. Nos testes ele
+  chegou a dizer que tinha criado um lembrete sem criar. Use como reserva, não como principal.
 
 ## Requisitos
 
@@ -212,6 +246,9 @@ Regras:
 |---|---|
 | O texto que você digita/fala e as respostas | o provedor de LLM em uso (Groq ou Google). Com o Ollama, fica tudo local. |
 | O texto das respostas faladas | o serviço de voz da Microsoft (edge-tts). Sem internet, o Piper fala localmente. |
+| Uma imagem da sua tela | o provedor de visão (Gemini), **só** quando você pede "o que tem na minha tela?" e confirma. Prints comuns ficam só no PC. |
+| Nome da cidade do clima | o Open-Meteo. |
+| Fatos lembrados e lembretes | ficam no PC (`data/jarvis.db`); os fatos vão junto com cada pergunta para o LLM. |
 | O áudio do microfone | **fica no PC**: wake word, detecção de voz e reconhecimento (Whisper) rodam localmente. Nada é gravado em disco. No modo ativo e no descansando o microfone fica aberto o tempo todo, mas o áudio só é transcrito depois do "Hey Jarvis" ou do atalho. |
 | Transcrições em log | só se `log.gravar_transcricoes: true` (padrão: desligado) |
 
@@ -241,5 +278,9 @@ uv run ruff format .
 | Ele corta minha frase no meio | aumente `vad.silencio_fim_ms` (ex.: 1000) |
 | Demora para perceber que parei de falar | diminua `vad.silencio_fim_ms` (ex.: 600) |
 | Entende errado | troque `stt.modelo` para `medium` (mais preciso, ~2–3× mais lento) |
+| "Não encontrei nenhum aplicativo chamado X" | apague `data/apps_cache.json` (a lista do Menu Iniciar é refeita) ou adicione o app em `apps.atalhos` |
+| "X não parece estar aberto" ao fechar | adicione o nome do processo em `apps.processos` (veja no Gerenciador de Tarefas → Detalhes) |
+| O ditado não digita | clique na janela onde quer escrever; janelas rodando como administrador não aceitam teclas de outros programas |
+| Muitos "RateLimitError (HTTP 429)" no log | é o limite gratuito do Groq (8 mil tokens/min); espere um minuto ou diminua `memoria.max_trocas` |
 | Primeira resposta do Ollama demora ~40 s | é o modelo (~5 GB) sendo carregado na VRAM. Sem chaves no `.env`, o Jarvis já começa a carregar ao abrir; depois disso as respostas saem em menos de 2 s |
 | Acentos estranhos no terminal | use o Windows Terminal; o Jarvis já força UTF-8 na saída |

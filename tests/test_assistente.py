@@ -76,9 +76,11 @@ async def test_fluxo_com_tool_call(cfg, agora_fixo, navegador: list[str]) -> Non
     assert tool_msg["role"] == "tool" and tool_msg["tool_call_id"] == "c1"
     assert json.loads(tool_msg["content"])["ok"] is True
 
-    # A troca inteira (user, tool call, tool result, resposta) fica na memória.
-    papeis = [m["role"] for m in assistente.memoria.mensagens()]
-    assert papeis == ["user", "assistant", "tool", "assistant"]
+    # Na memória fica só a pergunta e a resposta final (sem as entranhas da tool).
+    assert assistente.memoria.mensagens() == [
+        {"role": "user", "content": "abre aquele site de repositórios, o github ponto com"},
+        {"role": "assistant", "content": "Pronto, senhor. GitHub aberto."},
+    ]
 
 
 async def test_tool_inexistente_nao_quebra(cfg, agora_fixo) -> None:
