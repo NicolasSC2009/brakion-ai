@@ -192,7 +192,7 @@ class _MotorFalso:
 
 def _tts(online, offline, relogio) -> TTSComFallback:
     cfg = TTSCfg(efeito=EfeitoCfg(ativo=False))
-    return TTSComFallback(cfg, online, offline, relogio=relogio)
+    return TTSComFallback(cfg, principal=online, reserva=offline, relogio=relogio)
 
 
 async def test_tts_usa_online_quando_funciona() -> None:
@@ -324,3 +324,53 @@ async def test_falador_interrompido_para_de_falar_mas_le_o_resto() -> None:
     assert "Terceira." in texto
     assert rep.parado
     assert "Segunda frase que não deve ser falada." not in tts.frases
+
+
+# ---------- Kokoro (motor local) ----------
+
+
+def test_interpretar_voz_kokoro() -> None:
+    from jarvis.audio.tts import interpretar_voz_kokoro
+
+    assert interpretar_voz_kokoro("pm_santa") == [("pm_santa", 1.0)]
+    assert interpretar_voz_kokoro("pm_alex*0.6 + bm_george*0.4") == [
+        ("pm_alex", 0.6),
+        ("bm_george", 0.4),
+    ]
+
+
+def test_kokoro_sem_modelo_nao_esta_disponivel(tmp_path) -> None:
+    from jarvis.audio.tts import SintetizadorKokoro
+
+    assert not SintetizadorKokoro(TTSCfg(), tmp_path).disponivel()
+
+
+async def test_kokoro_reamostra_para_a_taxa_de_saida(tmp_path) -> None:
+    from jarvis.audio.tts import SintetizadorKokoro
+
+    class _KokoroFalso:
+        def create(self, texto, voice, speed, lang):
+            assert (voice, lang) == ("pm_santa", "pt-br")
+            return np.zeros(22_050, dtype=np.float32), 22_050  # 1 s a 22,05 kHz
+
+    motor = SintetizadorKokoro(TTSCfg(), tmp_path)
+    motor._kokoro, motor._estilo = _KokoroFalso(), "pm_santa"
+    audio = await motor.sintetizar("oi")
+    assert audio.size == 24_000
+
+
+async def test_principal_nao_instalado_vai_direto_para_a_reserva() -> None:
+    principal = _MotorFalso("kokoro", disponivel=False)
+    reserva = _MotorFalso("edge")
+    tts = _tts(principal, reserva, lambda: 0.0)
+    await tts.sintetizar("oi")
+    assert principal.textos == [] and reserva.textos == ["oi"]
+    assert tts.ultimo_motor == "edge"
+
+
+def test_criar_tts_conforme_o_motor(cfg) -> None:
+    from jarvis.core.voice_loop import criar_tts
+
+    assert (criar_tts(cfg).principal.nome, criar_tts(cfg).reserva.nome) == ("kokoro", "edge")
+    cfg.tts.motor = "edge"
+    assert (criar_tts(cfg).principal.nome, criar_tts(cfg).reserva.nome) == ("edge", "piper")

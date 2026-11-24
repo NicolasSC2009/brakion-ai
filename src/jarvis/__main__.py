@@ -70,7 +70,7 @@ def _ler_argumentos(argv: list[str] | None) -> argparse.Namespace:
 
 def baixar_modelos(cfg: Config) -> None:
     from jarvis.audio.stt import TranscritorWhisper
-    from jarvis.audio.tts import baixar_voz_piper
+    from jarvis.audio.tts import baixar_kokoro, baixar_voz_piper
     from jarvis.audio.wakeword import garantir_modelos
     from jarvis.config import PASTA_MODELOS
 
@@ -78,6 +78,9 @@ def baixar_modelos(cfg: Config) -> None:
     TranscritorWhisper(cfg.stt, PASTA_MODELOS).carregar()
     print(f"Voz offline do Piper '{cfg.tts.voz_offline}'...")
     baixar_voz_piper(cfg.tts.voz_offline, PASTA_MODELOS)
+    if cfg.tts.motor == "kokoro":
+        print("Voz do Kokoro (~350 MB)...")
+        baixar_kokoro(PASTA_MODELOS)
     print(f"Wake word '{cfg.wake_word.modelo}'...")
     garantir_modelos(PASTA_MODELOS / "openwakeword", cfg.wake_word.modelo)
     print(f"Pronto. Modelos em {PASTA_MODELOS}")

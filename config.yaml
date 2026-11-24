@@ -124,11 +124,20 @@ stt:
   beam_size: 1
 
 tts:
+  # Motor principal: kokoro (roda no PC, grátis, sem internet) ou edge (Microsoft, online).
+  # kokoro usa o edge-tts de reserva; edge usa o Piper de reserva.
+  motor: kokoro
+  # Vozes masculinas brasileiras do Kokoro: pm_santa, pm_alex. Dá para misturar:
+  # "pm_alex*0.55+bm_george*0.45" (amostras em data/amostras_voz/).
+  voz_kokoro: pm_santa
+  velocidade_kokoro: 1.0
+  # Voz do edge-tts (reserva do Kokoro, ou principal se motor: edge).
   voz: pt-BR-AntonioNeural
-  velocidade: "-4%"
-  tom: "-6Hz"
+  velocidade: "+0%"
+  tom: "+0Hz"
   efeito:
-    ativo: true
+    # Efeito de "IA" (chorus e reverb). Desligado: deixava a voz robótica.
+    ativo: false
     reverb: 0.10
     chorus: 0.18
     brilho_db: 2.0

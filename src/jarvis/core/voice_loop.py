@@ -35,8 +35,10 @@ from jarvis.audio.playback import Reprodutor
 from jarvis.audio.stt import TranscritorWhisper
 from jarvis.audio.tts import (
     SintetizadorEdge,
+    SintetizadorKokoro,
     SintetizadorPiper,
     TTSComFallback,
+    baixar_kokoro,
     baixar_voz_piper,
 )
 from jarvis.audio.vad import TAMANHO_BLOCO, TAXA, SileroVAD
@@ -105,12 +107,18 @@ def criar_componentes(cfg: Config) -> Componentes:
         vad_gravacao=SileroVAD(),
         vad_barge_in=SileroVAD(),
         stt=TranscritorWhisper(cfg.stt, PASTA_MODELOS, cfg.assistente.nome),
-        tts=TTSComFallback(
-            cfg.tts, SintetizadorEdge(cfg.tts), SintetizadorPiper(cfg.tts, PASTA_MODELOS)
-        ),
+        tts=criar_tts(cfg),
         wake=wake,
         llm=criar_llm(cfg),
     )
+
+
+def criar_tts(cfg: Config) -> TTSComFallback:
+    """Kokoro (local) com edge-tts de reserva, ou edge-tts com Piper de reserva."""
+    edge = SintetizadorEdge(cfg.tts)
+    if cfg.tts.motor == "kokoro":
+        return TTSComFallback(cfg.tts, SintetizadorKokoro(cfg.tts, PASTA_MODELOS), edge)
+    return TTSComFallback(cfg.tts, edge, SintetizadorPiper(cfg.tts, PASTA_MODELOS))
 
 
 @dataclass
@@ -538,8 +546,12 @@ class SessaoVoz:
         await self.stt.carregar_async()
         # Primeira chamada do scipy custa ~150 ms (filtros e cache); paga agora.
         aplicar_efeito(self._bipe, self.reprodutor.taxa, self.cfg.tts.efeito)
-        if not self.tts.offline.disponivel():
-            # A voz offline só é usada sem internet; baixa em segundo plano.
+        # Carrega o modelo de voz (Kokoro) agora, e não na primeira frase.
+        with contextlib.suppress(Exception):
+            await self.tts.sintetizar("Pronto.")
+        if not self.tts.principal.disponivel() or not self.tts.reserva.disponivel():
+            # Modelos de voz que faltarem são baixados em segundo plano; enquanto
+            # isso, a outra voz assume.
             self._em_segundo_plano(self._baixar_voz_offline())
 
     async def executar(self) -> None:
@@ -593,8 +605,12 @@ class SessaoVoz:
 
     async def _baixar_voz_offline(self) -> None:
         try:
-            await asyncio.to_thread(baixar_voz_piper, self.cfg.tts.voz_offline, PASTA_MODELOS)
-            log.info("Voz offline baixada: %s", self.cfg.tts.voz_offline)
+            if self.cfg.tts.motor == "kokoro":
+                await asyncio.to_thread(baixar_kokoro, PASTA_MODELOS)
+                log.info("Modelo do Kokoro baixado")
+            else:
+                await asyncio.to_thread(baixar_voz_piper, self.cfg.tts.voz_offline, PASTA_MODELOS)
+                log.info("Voz offline baixada: %s", self.cfg.tts.voz_offline)
         except Exception as erro:
             log.warning("Não consegui baixar a voz offline: %s", type(erro).__name__)
 

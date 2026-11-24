@@ -110,7 +110,7 @@ Na pasta do projeto:
 uv sync
 copy .env.example .env               # depois edite o .env e cole suas chaves
 ollama pull qwen2.5:7b               # opcional: modelo local (~4,7 GB)
-uv run python -m jarvis --baixar-modelos   # Whisper small (~480 MB) e voz offline (~60 MB)
+uv run python -m jarvis --baixar-modelos   # Whisper (~480 MB), voz Kokoro (~350 MB) e Piper (~60 MB)
 ```
 
 O `--baixar-modelos` é opcional: o modo voz baixa o que faltar na primeira vez que abre.
@@ -203,27 +203,22 @@ Tempos medidos nesta máquina (i5-12400, sem GPU NVIDIA):
 
 ### A voz
 
-A voz é a `pt-BR-AntonioNeural` (edge-tts) um pouco mais grave e lenta, com um efeito
-próprio em `audio/effects.py`: realce de agudos, um chorus leve (o que dá o caráter
-"sintético") e uma reverberação curta. Tudo ajustável em `tts.efeito` no config.yaml;
-zere os valores para ouvir a voz pura. Sem internet, a voz passa para o Piper
-(`pt_BR-faber-medium`), que roda local.
+A voz padrão é a **Santa** do [Kokoro](https://github.com/thewh1teagle/kokoro-onnx), um modelo de
+voz neural que roda **no seu PC**: grátis, sem internet e sem limite de uso. Nesta máquina o
+primeiro som sai em ~0,4–0,7 s (o edge-tts levava ~1,2–1,8 s). Se o Kokoro falhar, a voz
+`pt-BR-AntonioNeural` (edge-tts, online) assume como reserva.
 
-Para uma versão mais grave e com mais "cara de IA", use no `config.yaml`:
+Para trocar, em `tts` no `config.yaml`:
 
-```yaml
-tts:
-  velocidade: "-8%"
-  tom: "-14Hz"
-  efeito:
-    reverb: 0.14
-    chorus: 0.30
-    brilho_db: 3.0
-```
+- `voz_kokoro`: `pm_santa` ou `pm_alex` (as masculinas brasileiras), ou uma mistura, como
+  `pm_alex*0.55+bm_george*0.45` (português com timbre britânico). Há amostras de várias vozes em
+  `data/amostras_voz/`.
+- `velocidade_kokoro`: 1.0 é o normal; 1.1 fica mais animado.
+- `motor: edge` volta para as vozes da Microsoft (com o Piper de reserva sem internet).
+- `efeito.ativo: true` religa o efeito de "IA" (chorus e reverb), que vem desligado.
 
 O projeto não usa nem imita vozes de pessoas reais, personagens ou assistentes de outras
-empresas. Para uma voz própria, use vozes de banco (edge-tts, Piper), vozes que o próprio dono
-licenciou em plataformas como ElevenLabs ou Fish Audio, ou a voz de alguém que autorize.
+empresas.
 
 ### Opções de linha de comando
 

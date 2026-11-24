@@ -175,13 +175,21 @@ class EfeitoCfg(BaseModel):
 
 
 class TTSCfg(BaseModel):
+    # Motor principal: "kokoro" (local, grátis, sem internet) ou "edge" (Microsoft, online).
+    # Kokoro → reserva edge-tts; edge → reserva Piper.
+    motor: str = "kokoro"
+    # Kokoro: voz e velocidade (pm_santa e pm_alex são as masculinas brasileiras;
+    # vale misturar vozes com "pm_santa*0.6+bm_george*0.4").
+    voz_kokoro: str = "pm_santa"
+    velocidade_kokoro: float = Field(default=1.0, ge=0.5, le=2.0)
+    # edge-tts: usado como principal ou como reserva do Kokoro.
     voz: str = "pt-BR-AntonioNeural"
-    velocidade: str = "-4%"
-    tom: str = "-6Hz"
-    efeito: EfeitoCfg = Field(default_factory=EfeitoCfg)
-    # Voz do Piper usada sem internet (baixada em models/piper/).
+    velocidade: str = "+0%"
+    tom: str = "+0Hz"
+    efeito: EfeitoCfg = Field(default_factory=lambda: EfeitoCfg(ativo=False))
+    # Voz do Piper (reserva quando o principal é o edge-tts e falta internet).
     voz_offline: str = "pt_BR-faber-medium"
-    # Tempo máximo esperando o edge-tts antes de cair para o Piper.
+    # Tempo máximo esperando o motor principal antes de usar a reserva.
     timeout_online_s: float = 6.0
 
 

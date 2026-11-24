@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import re
+import threading
 import time
 from pathlib import Path
 from typing import Any, Protocol
@@ -126,23 +127,105 @@ class SintetizadorPiper:
         return await asyncio.to_thread(self._sintetizar_sync, texto)
 
 
+URL_KOKORO = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0"
+ARQUIVOS_KOKORO = ("kokoro-v1.0.onnx", "voices-v1.0.bin")
+
+
+def interpretar_voz_kokoro(texto: str) -> list[tuple[str, float]]:
+    """'pm_santa' → [('pm_santa', 1.0)]; 'pm_alex*0.6+bm_george*0.4' → mistura."""
+    partes: list[tuple[str, float]] = []
+    for pedaco in texto.split("+"):
+        nome, _, peso = pedaco.strip().partition("*")
+        partes.append((nome.strip(), float(peso) if peso else 1.0))
+    return partes
+
+
+class SintetizadorKokoro:
+    """Kokoro-82M em ONNX: voz neural que roda na CPU, sem internet e sem cota.
+
+    Nos testes desta máquina gera ~10 s de fala em ~3 s. O fonemizador
+    (espeak) não é seguro entre threads, então as sínteses passam por uma trava.
+    """
+
+    nome = "kokoro"
+
+    def __init__(self, cfg: TTSCfg, pasta_modelos: Path) -> None:
+        self.cfg = cfg
+        self.pasta = pasta_modelos / "kokoro"
+        self._kokoro: Any = None
+        self._estilo: Any = None
+        self._trava = threading.Lock()
+
+    def disponivel(self) -> bool:
+        return all((self.pasta / a).exists() for a in ARQUIVOS_KOKORO)
+
+    def _carregar(self) -> None:
+        if self._kokoro is not None:
+            return
+        from kokoro_onnx import Kokoro
+
+        self._kokoro = Kokoro(
+            str(self.pasta / ARQUIVOS_KOKORO[0]), str(self.pasta / ARQUIVOS_KOKORO[1])
+        )
+        partes = interpretar_voz_kokoro(self.cfg.voz_kokoro)
+        if len(partes) == 1 and partes[0][1] == 1.0:
+            self._estilo = partes[0][0]
+        else:
+            self._estilo = sum(peso * self._kokoro.get_voice_style(nome) for nome, peso in partes)
+
+    def _sintetizar_sync(self, texto: str) -> np.ndarray:
+        with self._trava:
+            self._carregar()
+            audio, taxa = self._kokoro.create(
+                texto, voice=self._estilo, speed=self.cfg.velocidade_kokoro, lang="pt-br"
+            )
+        return reamostrar(np.asarray(audio, dtype=np.float32), taxa, TAXA_SAIDA)
+
+    async def sintetizar(self, texto: str) -> np.ndarray:
+        return await asyncio.to_thread(self._sintetizar_sync, texto)
+
+
+def baixar_kokoro(pasta_modelos: Path) -> Path:
+    """Baixa o modelo do Kokoro (~350 MB) do repositório oficial do kokoro-onnx."""
+    import httpx
+
+    destino = pasta_modelos / "kokoro"
+    destino.mkdir(parents=True, exist_ok=True)
+    for nome in ARQUIVOS_KOKORO:
+        arquivo = destino / nome
+        if arquivo.exists():
+            continue
+        temporario = arquivo.with_suffix(arquivo.suffix + ".parcial")
+        with httpx.stream("GET", f"{URL_KOKORO}/{nome}", follow_redirects=True, timeout=120) as r:
+            r.raise_for_status()
+            with temporario.open("wb") as saida:
+                for bloco in r.iter_bytes(1 << 20):
+                    saida.write(bloco)
+        temporario.replace(arquivo)
+    return destino
+
+
 class TTSComFallback:
-    """Tenta o online primeiro; se falhar, usa o offline e aplica o efeito."""
+    """Tenta o motor principal; se falhar (ou não estiver instalado), usa a reserva.
+
+    Depois de uma falha, o principal "descansa" um minuto, para não esperar o
+    timeout a cada frase (ex.: edge-tts sem internet).
+    """
 
     DESCANSO_S = 60.0
 
     def __init__(
         self,
         cfg: TTSCfg,
-        online: Sintetizador,
-        offline: Sintetizador,
+        principal: Sintetizador,
+        reserva: Sintetizador,
         relogio: Any = time.monotonic,
     ) -> None:
         self.cfg = cfg
-        self.online = online
-        self.offline = offline
+        self.principal = principal
+        self.reserva = reserva
         self._relogio = relogio
-        self._online_volta_em = 0.0
+        self._principal_volta_em = 0.0
         self.ultimo_motor: str | None = None
 
     async def sintetizar(self, texto: str) -> np.ndarray:
@@ -153,20 +236,27 @@ class TTSComFallback:
         return aplicar_efeito(audio, TAXA_SAIDA, self.cfg.efeito)
 
     async def _sintetizar_bruto(self, texto: str) -> np.ndarray:
-        if self._relogio() >= self._online_volta_em:
+        if self._relogio() >= self._principal_volta_em and self.principal.disponivel():
             try:
                 audio = await asyncio.wait_for(
-                    self.online.sintetizar(texto), timeout=self.cfg.timeout_online_s
+                    self.principal.sintetizar(texto), timeout=self.cfg.timeout_online_s
                 )
-                self.ultimo_motor = self.online.nome
+                self.ultimo_motor = self.principal.nome
                 return audio
             except Exception as erro:
-                log.warning("TTS online falhou (%s); usando o offline", type(erro).__name__)
-                self._online_volta_em = self._relogio() + self.DESCANSO_S
-        if not self.offline.disponivel():
-            raise TTSIndisponivel("Sem internet e sem voz offline instalada.")
-        audio = await self.offline.sintetizar(texto)
-        self.ultimo_motor = self.offline.nome
+                log.warning(
+                    "Voz %s falhou (%s); usando %s",
+                    self.principal.nome,
+                    type(erro).__name__,
+                    self.reserva.nome,
+                )
+                self._principal_volta_em = self._relogio() + self.DESCANSO_S
+        if not self.reserva.disponivel():
+            raise TTSIndisponivel(
+                "Nenhuma voz disponível (principal falhou e reserva não instalada)."
+            )
+        audio = await self.reserva.sintetizar(texto)
+        self.ultimo_motor = self.reserva.nome
         return audio
 
 
