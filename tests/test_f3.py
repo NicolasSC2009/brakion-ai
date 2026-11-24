@@ -488,6 +488,7 @@ async def test_nao_entendeu(montar) -> None:
 def test_comandos_aceitam_spike_variacoes_e_jarvis(frase: str) -> None:
     from jarvis.config import AssistenteCfg
 
-    chamadas = AssistenteCfg().chamadas
+    # Com outro nome (ex.: Spike) e os jeitos que o Whisper escreve: "Jarvis" sempre vale.
+    chamadas = AssistenteCfg(nome="Spike", apelidos=["spaik", "espaique"]).chamadas
     assert normalizar_comando(frase, chamadas) == "que horas sao"
     assert detectar_intent(frase, {}, chamadas) is not None

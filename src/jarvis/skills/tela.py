@@ -19,7 +19,7 @@ LARGURA_MAXIMA_VISAO = 1280
 
 
 def pasta_capturas() -> Path:
-    return Path.home() / "Pictures" / "Spike"
+    return Path.home() / "Pictures" / "Jarvis"
 
 
 def capturar_imagem():  # -> PIL.Image.Image
@@ -34,13 +34,13 @@ def capturar_imagem():  # -> PIL.Image.Image
 
 @skill("capturar_tela")
 def capturar_tela(ctx: SkillContext) -> SkillResult:
-    """Tira um print da tela principal e salva em Imagens/Spike."""
+    """Tira um print da tela principal e salva em Imagens/Jarvis."""
     imagem = capturar_imagem()
     pasta = pasta_capturas()
     pasta.mkdir(parents=True, exist_ok=True)
     arquivo = pasta / f"captura_{ctx.agora():%Y%m%d_%H%M%S}.png"
     imagem.save(arquivo)
-    return SkillResult(True, "Captura salva na pasta Imagens, Spike", {"arquivo": str(arquivo)})
+    return SkillResult(True, "Captura salva na pasta Imagens, Jarvis", {"arquivo": str(arquivo)})
 
 
 def imagem_para_data_uri(imagem) -> str:

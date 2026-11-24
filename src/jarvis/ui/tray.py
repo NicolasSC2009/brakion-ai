@@ -27,7 +27,7 @@ class AcoesBandeja:
     sair: Callable[[], None]
 
 
-def desenhar_icone(cor: str = "#5b8def", letra: str = "S") -> QIcon:
+def desenhar_icone(cor: str = "#5b8def", letra: str = "J") -> QIcon:
     """Ícone próprio, desenhado em código: um círculo com a inicial do assistente."""
     pixmap = QPixmap(64, 64)
     pixmap.fill(Qt.GlobalColor.transparent)
@@ -46,8 +46,8 @@ def desenhar_icone(cor: str = "#5b8def", letra: str = "S") -> QIcon:
 
 
 class Bandeja(QSystemTrayIcon):
-    def __init__(self, acoes: AcoesBandeja, nome: str = "Spike") -> None:
-        super().__init__(desenhar_icone())
+    def __init__(self, acoes: AcoesBandeja, nome: str = "Jarvis") -> None:
+        super().__init__(desenhar_icone(letra=nome[:1].upper() or "J"))
         self.acoes = acoes
         self.nome = nome
         self.ativacao = "ativo"
@@ -93,7 +93,7 @@ class Bandeja(QSystemTrayIcon):
             self.ativacao = ativacao
             chave = ativacao if ativacao != "ativo" else estado
             cor, texto = APARENCIA.get(chave, APARENCIA["ocioso"])
-            self.setIcon(desenhar_icone(cor))
+            self.setIcon(desenhar_icone(cor, self.nome[:1].upper() or "J"))
             self.setToolTip(f"{self.nome}: {texto}")
             self.acao_ativacao.setText(
                 "Pausar escuta (descansar)" if ativacao == "ativo" else "Reativar escuta"

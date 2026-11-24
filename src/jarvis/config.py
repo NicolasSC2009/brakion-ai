@@ -44,13 +44,12 @@ class Segredos(BaseSettings):
 
 
 class AssistenteCfg(BaseModel):
-    nome: str = "Spike"
+    nome: str = "Jarvis"
     tratamento: str = "senhor"
-    # Outras formas como o nome aparece na transcrição (o Whisper escreve
-    # "Spike" de vários jeitos). Servem para tirar o nome do começo dos comandos.
-    apelidos: list[str] = Field(
-        default_factory=lambda: ["spaik", "spaike", "spaique", "espaique", "espaike", "espaik"]
-    )
+    # Outras formas como o nome aparece na transcrição (ex.: se trocar o nome para
+    # um que o Whisper escreve de vários jeitos). Servem para tirar o nome do começo
+    # dos comandos.
+    apelidos: list[str] = Field(default_factory=list)
 
     @property
     def chamadas(self) -> str:

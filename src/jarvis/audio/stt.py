@@ -49,7 +49,7 @@ def limpar_transcricao(texto: str) -> str:
 
 
 class TranscritorWhisper:
-    def __init__(self, cfg: STTCfg, pasta_modelos: Path, nome: str = "Spike") -> None:
+    def __init__(self, cfg: STTCfg, pasta_modelos: Path, nome: str = "Jarvis") -> None:
         self.cfg = cfg
         # O nome do assistente na dica ajuda o Whisper a escrevê-lo certo.
         self.prompt_inicial = _PROMPT_INICIAL.format(nome=nome)

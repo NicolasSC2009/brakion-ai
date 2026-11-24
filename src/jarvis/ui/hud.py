@@ -30,7 +30,7 @@ TAMANHO_ANEL = 54
 
 
 class Hud(QWidget):
-    def __init__(self, nome: str = "Spike") -> None:
+    def __init__(self, nome: str = "Jarvis") -> None:
         super().__init__(
             None,
             Qt.WindowType.FramelessWindowHint
