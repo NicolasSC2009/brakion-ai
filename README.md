@@ -44,6 +44,40 @@ o projeto não usa marcas, falas, vozes ou sons de nenhum personagem ou franquia
   como dica para o Whisper, que costuma errar palavras soltas.
 - No modo texto, o tabuleiro do jogo da velha aparece desenhado no terminal.
 
+### Programação
+
+O Jarvis escreve código e abre no VS Code, mas **quem roda é você**. Ele nunca executa o
+código que escreveu nem um comando livre. Só chama programas de uma lista fechada
+(`programacao.programas_permitidos`: git, npm, uv, python), com comandos montados por ele.
+
+| Você diz | O que acontece |
+|---|---|
+| "Abre o projeto DangerMap" / "abre a pasta do projeto jarvis" / "...no terminal" | abre no VS Code, no Explorador ou num terminal (atalho local, sem LLM) |
+| "Quais projetos eu tenho?" | lista o que achou em Desktop, Documentos, Documentos/GitHub... |
+| "Status do git" / "o que eu mudei no rota sc?" | git status resumido |
+| "Qual foi o último commit do DangerMap?" | git log |
+| "Faz um commit" | olha o diff, escreve a mensagem e **pergunta antes**; nunca faz push |
+| "Atualiza o projeto" | git pull só sem merge, com confirmação |
+| "Roda os testes do backend" / "roda o lint" / "faz o build" | roda a tarefa do próprio projeto e diz se passou ou o primeiro erro |
+| "Sobe o servidor do frontend" | abre um terminal visível rodando `npm run dev`; você fecha com Ctrl+C |
+| "Escreve um script em Python que..." | cria o arquivo nos rascunhos (`Documentos/Jarvis/rascunhos`) e abre no VS Code |
+| "Cria no projeto loja o arquivo src/utils/datas.ts com..." | cria dentro do projeto, **sem sobrescrever** nada |
+| "Explica o arquivo server.ts do backend" | lê o arquivo e explica |
+| "Explica o erro que eu copiei" | lê a área de transferência (com confirmação) e explica |
+| "Qual é o erro na minha tela?" | manda um print para a visão (com confirmação) e explica |
+
+- **Projeto atual**: sem nome, vale o último que você citou ou a pasta aberta no VS Code.
+- **Tarefas** são só as que o projeto declara: scripts do `package.json`, `pytest` e `ruff`
+  (pelo `uv run` quando há `uv.lock`). Servidores (`dev`, `start`, `watch`, `studio`) abrem num
+  terminal próprio. Scripts com cara de perigo (deploy, publish, migrate, seed, `db:*`, limpar,
+  apagar, produção...) pedem confirmação.
+- **Arquivos**: só caminhos relativos, sem `..`, sem `.git`/`node_modules`, com extensões da lista
+  `programacao.extensoes_codigo` (nada de `.bat`, `.ps1`, `.vbs`). Nunca sobrescreve.
+- **Segredos**: `.env`, chaves `.pem`/`.key`, `id_rsa`, `credentials*.json` nunca são lidos
+  nem entram em commit, mesmo pedindo "inclui os arquivos novos".
+- Tarefas têm tempo máximo (`programacao.timeout_tarefa_s`, 180 s). Se estourar, a árvore
+  de processos inteira é encerrada.
+
 ### Agente que joga sozinho (Dino do Chrome)
 
 > **Regra obrigatória:** o agente **nunca** deve ser usado em jogos online, multiplayer,
@@ -320,15 +354,19 @@ Regras:
   `file://`, `javascript:` ou caminhos locais).
 - Exceções de skills viram uma frase amigável; o stack trace vai só para `logs/jarvis.log`.
 - Chaves ficam só no `.env` e nunca aparecem nos logs.
+- Programação: só programas da lista fechada do config, sem shell, com argumentos validados
+  (nada de `& | ; % ^`). O Jarvis não roda o código que escreve, não faz push e não lê nem
+  commita arquivos de segredo. Pull, commit e tarefas arriscadas pedem confirmação.
 
 ## Privacidade: o que sai do seu PC
 
 | Dado | Para onde vai |
 |---|---|
 | O texto que você digita/fala e as respostas | o provedor de LLM em uso (Groq ou Google). Com o Ollama, fica tudo local. |
-| O texto das respostas faladas | o serviço de voz da Microsoft (edge-tts). Sem internet, o Piper fala localmente. |
+| O texto das respostas faladas | **fica no PC** com a voz Kokoro. Só se ela falhar, a reserva edge-tts manda o texto para a Microsoft. |
 | Uma imagem da sua tela | o provedor de visão (Gemini), **só** quando você pede "o que tem na minha tela?" e confirma. Prints comuns ficam só no PC. |
 | Nome da cidade do clima | o Open-Meteo. |
+| Código e saídas de programação | o provedor de LLM, **só** o que você pede: o arquivo que ele lê, o diff para o commit, o resumo da saída de um teste, o texto copiado (com confirmação). Arquivos de segredo nunca. |
 | Fatos lembrados e lembretes | ficam no PC (`data/jarvis.db`); os fatos vão junto com cada pergunta para o LLM. |
 | O áudio do microfone | **fica no PC**: wake word, detecção de voz e reconhecimento (Whisper) rodam localmente. Nada é gravado em disco. No modo ativo e no descansando o microfone fica aberto o tempo todo, mas o áudio só é transcrito depois do "Hey Jarvis" ou do atalho. |
 | Transcrições em log | só se `log.gravar_transcricoes: true` (padrão: desligado) |

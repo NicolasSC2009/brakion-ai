@@ -10,6 +10,9 @@ import base64
 import io
 import logging
 from pathlib import Path
+from typing import Annotated
+
+from pydantic import Field
 
 from jarvis.skills.base import Risco, SkillContext, SkillResult, skill
 
@@ -52,14 +55,37 @@ def imagem_para_data_uri(imagem) -> str:
     return "data:image/jpeg;base64," + base64.b64encode(buffer.getvalue()).decode()
 
 
+def _instrucao_visao(pergunta: str | None) -> str:
+    if not pergunta:
+        return (
+            "Descreva em português do Brasil, em no máximo três frases curtas e sem markdown, "
+            "o que aparece nesta captura de tela."
+        )
+    return (
+        "Responda em português do Brasil, sem markdown, olhando esta captura de tela. Se for um "
+        "erro de programação, diga qual é o erro, a causa provável e como corrigir, em até cinco "
+        f"frases curtas. Pergunta do usuário: {pergunta}"
+    )
+
+
 @skill(
     "descrever_tela",
     risco=Risco.MEDIO,
     requer_confirmacao=True,
     pergunta_confirmacao="Vou enviar uma imagem da sua tela para a API analisar. Confirma?",
 )
-async def descrever_tela(ctx: SkillContext) -> SkillResult:
-    """Descreve o que está na tela (envia uma imagem da tela para a API; só se pedirem)."""
+async def descrever_tela(
+    ctx: SkillContext,
+    pergunta: Annotated[
+        str | None,
+        Field(
+            description="O que o usuário quer saber da tela (ex.: qual é o erro). Omita para "
+            "uma descrição geral.",
+            max_length=300,
+        ),
+    ] = None,
+) -> SkillResult:
+    """Descreve a tela ou responde uma pergunta sobre ela, como um erro (envia uma imagem à API)."""
     from openai import AsyncOpenAI, OpenAIError
 
     cfg = ctx.config
@@ -78,8 +104,7 @@ async def descrever_tela(ctx: SkillContext) -> SkillResult:
                     "content": [
                         {
                             "type": "text",
-                            "text": "Descreva em português do Brasil, em no máximo três frases "
-                            "curtas e sem markdown, o que aparece nesta captura de tela.",
+                            "text": _instrucao_visao(pergunta),
                         },
                         {"type": "image_url", "image_url": {"url": uri}},
                     ],

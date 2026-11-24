@@ -73,6 +73,18 @@ clima:
   latitude: -28.7131
   longitude: -49.3089
 
+programacao:
+  # Onde procurar projetos (pastas com .git, package.json, pyproject.toml...).
+  pastas_projetos: [~/Desktop, ~/Documents, ~/Documents/GitHub, ~/source/repos, ~/projetos]
+  profundidade: 3
+  # Código escrito sem projeto vai para cá (e abre no VS Code; quem roda é você).
+  pasta_rascunhos: ~/Documents/Jarvis/rascunhos
+  # Lista FECHADA de programas que o Jarvis pode chamar. Os comandos são montados por
+  # ele (git e as tarefas do próprio projeto); o LLM só escolhe o nome da tarefa.
+  programas_permitidos: [git, npm, uv, python]
+  # Tempo máximo de testes/build. Servidores (dev, start) abrem num terminal seu.
+  timeout_tarefa_s: 180
+
 visao:
   # Só usado quando você pede "o que tem na minha tela?" (e confirma o envio).
   provedor: gemini

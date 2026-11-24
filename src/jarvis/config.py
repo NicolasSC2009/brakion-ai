@@ -129,6 +129,38 @@ class WebCfg(BaseModel):
     )
 
 
+class ProgramacaoCfg(BaseModel):
+    # Onde procurar projetos (pastas com .git, package.json, pyproject.toml...).
+    pastas_projetos: list[str] = Field(
+        default_factory=lambda: [
+            "~/Desktop",
+            "~/Documents",
+            "~/Documents/GitHub",
+            "~/source/repos",
+            "~/projetos",
+        ]
+    )
+    # Quantos níveis abaixo de cada pasta procurar (3 acha Desktop/App/frontend).
+    profundidade: int = Field(default=3, ge=1, le=5)
+    # Código escrito sem projeto definido vai para cá.
+    pasta_rascunhos: str = "~/Documents/Jarvis/rascunhos"
+    # Lista FECHADA de programas que o Jarvis pode chamar. O LLM nunca manda um
+    # comando: ele escolhe uma tarefa, e o comando é montado pelo próprio Jarvis
+    # a partir do git ou dos scripts do projeto. Programa fora desta lista é recusado.
+    programas_permitidos: list[str] = Field(default_factory=lambda: ["git", "npm", "uv", "python"])
+    # Tempo máximo de uma tarefa (testes, build). Servidores abrem num terminal próprio.
+    timeout_tarefa_s: int = Field(default=180, ge=10, le=1800)
+    # Extensões que o Jarvis pode criar. Scripts que o Windows executa com dois
+    # cliques (.bat, .cmd, .ps1, .vbs...) ficam de fora de propósito.
+    extensoes_codigo: list[str] = Field(
+        default_factory=lambda: [
+            ".py", ".js", ".mjs", ".ts", ".tsx", ".jsx", ".html", ".css", ".scss", ".json",
+            ".md", ".txt", ".sql", ".yaml", ".yml", ".toml", ".java", ".kt", ".c", ".cpp",
+            ".h", ".cs", ".go", ".rs", ".php", ".rb", ".swift", ".dart", ".lua", ".csv",
+        ]
+    )  # fmt: skip
+
+
 class AudioCfg(BaseModel):
     # Parte do nome do dispositivo (veja --listar-dispositivos). None = padrão do Windows.
     microfone: str | None = None
@@ -241,6 +273,7 @@ class Config(BaseModel):
     apps: AppsCfg = Field(default_factory=AppsCfg)
     clima: ClimaCfg = Field(default_factory=ClimaCfg)
     visao: VisaoCfg = Field(default_factory=VisaoCfg)
+    programacao: ProgramacaoCfg = Field(default_factory=ProgramacaoCfg)
     # Não perturbe: sem falas por conta própria (lembretes viram só notificação)
     # e sem wake word; o atalho continua funcionando.
     nao_perturbe: bool = False

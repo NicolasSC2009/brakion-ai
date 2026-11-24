@@ -259,3 +259,40 @@ def notificar(titulo: str, mensagem: str) -> None:
         Notification(app_id=titulo, title=titulo, msg=mensagem, duration="long").show()
     except Exception as erro:
         log.warning("Não consegui mostrar a notificação: %s", erro)
+
+
+_CF_UNICODETEXT = 13
+
+
+def ler_area_transferencia() -> str:
+    """Texto copiado (Ctrl+C). Vazio se não houver texto."""
+    import time
+
+    user32 = ctypes.windll.user32
+    kernel32 = ctypes.windll.kernel32
+    user32.OpenClipboard.argtypes = [wintypes.HWND]
+    user32.GetClipboardData.restype = wintypes.HANDLE
+    user32.GetClipboardData.argtypes = [wintypes.UINT]
+    kernel32.GlobalLock.argtypes = [wintypes.HGLOBAL]
+    kernel32.GlobalLock.restype = ctypes.c_void_p
+    kernel32.GlobalUnlock.argtypes = [wintypes.HGLOBAL]
+    # Outro programa pode estar com a área de transferência aberta: tenta algumas vezes.
+    for _ in range(10):
+        if user32.OpenClipboard(None):
+            break
+        time.sleep(0.05)
+    else:
+        raise OSError("a área de transferência está ocupada")
+    try:
+        identificador = user32.GetClipboardData(_CF_UNICODETEXT)
+        if not identificador:
+            return ""
+        ponteiro = kernel32.GlobalLock(identificador)
+        if not ponteiro:
+            return ""
+        try:
+            return ctypes.wstring_at(ponteiro)
+        finally:
+            kernel32.GlobalUnlock(identificador)
+    finally:
+        user32.CloseClipboard()

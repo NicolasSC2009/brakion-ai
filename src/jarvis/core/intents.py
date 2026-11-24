@@ -38,6 +38,22 @@ _ABRIR = re.compile(
     r"^(?:abre|abrir|abra|entra no|entra na|vai no|vai na) "
     r"(?:o |a )?(?:site (?:do |da |de )?)?(?P<alvo>.+)$"
 )
+_ABRIR_PROJETO = re.compile(
+    r"^(?:abre|abrir|abra) (?:o |a )?(?P<pasta>pasta (?:do |da )?)?projeto "
+    r"(?:do |da )?(?P<nome>.+?)"
+    r"(?: no (?P<onde>vs ?code|visual studio code|editor|terminal|explorador))?$"
+)
+_STATUS_GIT = re.compile(
+    r"^(?:(?:qual|como) (?:e |esta |ta )?)?(?:o )?(?:status|estado) do (?:git|repositorio)"
+    r"(?: (?:do|da|no|na) (?:projeto )?(?P<projeto>.+))?$"
+    r"|^(?:o )?que (?:eu )?mudei(?: (?:no|na) (?:projeto )?(?P<projeto2>.+))?$"
+)
+# Sem o LLM de propósito: um modelo de reserva fraco poderia dizer "rodando" sem rodar.
+_RODAR_TAREFA = re.compile(
+    r"^(?:roda|rode|rodar|executa|execute|executar|faz|faca|passa|sobe|liga|inicia)"
+    r" (?:o |a |os |as )?(?P<tarefa>testes?|lint|build|servidor|typecheck)"
+    r"(?: (?:do|da|no|na|pro|pra) (?:projeto )?(?P<projeto>.+))?$"
+)
 _SOM = r"(?:o |um pouco o )?(?:volume|som)(?: um pouco)?"
 _VOLUME_MAIS = re.compile(rf"^(?:aumenta|aumentar|aumente|sobe|subir|suba) {_SOM}$")
 _VOLUME_MENOS = re.compile(
@@ -111,7 +127,15 @@ _JOGOS: list[tuple[tuple[str, ...], str]] = [
 ]
 
 # Skills cujo atalho local responde "Pronto, senhor. <mensagem>."
-_ACOES = {"abrir_site", "volume", "midia", "iniciar_ditado", "jogar_sozinho"}
+_ACOES = {
+    "abrir_site",
+    "volume",
+    "midia",
+    "iniciar_ditado",
+    "jogar_sozinho",
+    "abrir_projeto",
+    "rodar_tarefa",
+}
 
 
 def normalizar_comando(texto: str, nome_assistente: str = "jarvis") -> str:
@@ -134,6 +158,21 @@ def detectar_intent(
         return IntentLocal("hora_atual")
     if _DATA.match(comando):
         return IntentLocal("data_atual")
+    if projeto := _ABRIR_PROJETO.match(comando):
+        onde = "vscode"
+        if projeto["pasta"] or projeto["onde"] == "explorador":
+            onde = "pasta"
+        elif projeto["onde"] == "terminal":
+            onde = "terminal"
+        return IntentLocal("abrir_projeto", {"nome": projeto["nome"], "onde": onde})
+    if status_git := _STATUS_GIT.match(comando):
+        alvo = status_git["projeto"] or status_git["projeto2"]
+        return IntentLocal("status_git", {"projeto": alvo} if alvo else {})
+    if tarefa := _RODAR_TAREFA.match(comando):
+        args = {"tarefa": tarefa["tarefa"]}
+        if tarefa["projeto"]:
+            args["projeto"] = tarefa["projeto"]
+        return IntentLocal("rodar_tarefa", args)
     abrir = _ABRIR.match(comando)
     # Só atalha favoritos conhecidos; "abre o site da faculdade" vai para o LLM.
     if abrir and buscar_favorito(abrir.group("alvo"), favoritos):

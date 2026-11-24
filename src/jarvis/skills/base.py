@@ -60,6 +60,7 @@ class SkillContext:
     controle: Controle | None = None
     jogos: Any = None  # jarvis.jogos.sessao.GerenciadorJogos
     agente: Any = None  # jarvis.agentes.controlador.ControladorAgente
+    dev: Any = None  # jarvis.dev.servico.ServicoDev
 
 
 @dataclass

@@ -27,6 +27,7 @@ from jarvis.config import Config
 from jarvis.core.intents import detectar_comando_especial, detectar_intent, resposta_local
 from jarvis.core.metrics import Cronometro
 from jarvis.core.state import Estado
+from jarvis.dev.servico import ServicoDev
 from jarvis.jogos.sessao import GerenciadorJogos
 from jarvis.skills.base import SkillContext
 from jarvis.skills.registry import REGISTRO, SkillRegistry
@@ -55,6 +56,7 @@ class Assistente:
         # Os jogos não dependem de nada externo: o assistente sempre tem um gerenciador.
         servicos.setdefault("jogos", GerenciadorJogos())
         servicos.setdefault("agente", ControladorAgente())
+        servicos.setdefault("dev", ServicoDev(cfg.programacao))
         self.ctx = SkillContext(config=cfg, confirmar=confirmar, agora=agora, **servicos)
         self.jogos: GerenciadorJogos = self.ctx.jogos
         self.ultimo_cronometro: Cronometro | None = None

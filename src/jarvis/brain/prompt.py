@@ -79,6 +79,20 @@ _ORIENTACOES: list[tuple[set[str], str]] = [
         "usuário que está na memória). Resuma em até três frases só com o que veio no resultado; "
         "nunca invente placares, datas ou nomes.",
     ),
+    (
+        {"criar_arquivo_codigo", "rodar_tarefa", "fazer_commit", "status_git"},
+        "- Programação: você nunca roda código nem comandos livres; só usa estas ferramentas. "
+        "Para escrever código, gere o arquivo completo e funcional e use criar_arquivo_codigo "
+        "(sem projeto, vai para os rascunhos); o usuário é quem roda. Nunca leia código em voz "
+        "alta: diga em uma frase o que o arquivo faz. Sem projeto citado, as ferramentas usam o "
+        "projeto atual. Para testes, build ou servidor use rodar_tarefa (listar_tarefas mostra "
+        "os nomes). Ao relatar uma tarefa, diga só se passou ou o primeiro erro e a causa. Para "
+        "commitar sem mensagem ditada, não pergunte a mensagem: chame mudancas_git e escreva você "
+        "mesmo uma mensagem curta e específica do que mudou (ex.: Adiciona frete no total do "
+        "carrinho). Commit, pull e tarefas arriscadas "
+        "já pedem confirmação sozinhos. Para explicar um erro copiado use "
+        "ler_area_transferencia; um erro na tela, descrever_tela com a pergunta.",
+    ),
 ]
 _CONFIRMACAO = (
     "- Ações sensíveis já pedem confirmação ao usuário sozinhas. Chame a ferramenta direto, sem "
