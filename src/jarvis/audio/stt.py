@@ -34,7 +34,7 @@ _ALUCINACOES = (
 )
 
 # Ajuda o modelo a escrever o nome do assistente e o vocabulário de comandos.
-_PROMPT_INICIAL = "Jarvis, abre o YouTube. Que horas são? Pesquisa no Google. Clima em Içara."
+_PROMPT_INICIAL = "{nome}, abre o YouTube. Que horas são? Pesquisa no Google. Clima em Içara."
 
 
 def limpar_transcricao(texto: str) -> str:
@@ -49,8 +49,10 @@ def limpar_transcricao(texto: str) -> str:
 
 
 class TranscritorWhisper:
-    def __init__(self, cfg: STTCfg, pasta_modelos: Path) -> None:
+    def __init__(self, cfg: STTCfg, pasta_modelos: Path, nome: str = "Spike") -> None:
         self.cfg = cfg
+        # O nome do assistente na dica ajuda o Whisper a escrevê-lo certo.
+        self.prompt_inicial = _PROMPT_INICIAL.format(nome=nome)
         self.pasta = pasta_modelos / "whisper"
         self._modelo: Any = None
 
@@ -96,7 +98,7 @@ class TranscritorWhisper:
             vad_filter=False,
             condition_on_previous_text=False,
             without_timestamps=True,
-            initial_prompt=vocabulario or _PROMPT_INICIAL,
+            initial_prompt=vocabulario or self.prompt_inicial,
         )
         return limpar_transcricao(" ".join(s.text for s in segmentos))
 

@@ -77,7 +77,7 @@ class Assistente:
             log.info("Usuário: %s", texto)
         trat = self.cfg.assistente.tratamento
         try:
-            especial = detectar_comando_especial(texto, self.cfg.assistente.nome)
+            especial = detectar_comando_especial(texto, self.cfg.assistente.chamadas)
             if especial == "parar":
                 # "Pare", "cancela": não responde nada (a fala já foi cortada na voz)
                 # e, se o agente estiver jogando sozinho, ele para também.
@@ -102,7 +102,9 @@ class Assistente:
 
             intent = None
             if self.cfg.intents_locais.ativo:
-                intent = detectar_intent(texto, self.cfg.web.favoritos, self.cfg.assistente.nome)
+                intent = detectar_intent(
+                    texto, self.cfg.web.favoritos, self.cfg.assistente.chamadas
+                )
             if intent is not None:
                 resultado = await self.registro.executar(intent.skill, intent.args, self.ctx)
                 resposta = resposta_local(intent, resultado, trat)

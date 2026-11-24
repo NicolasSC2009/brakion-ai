@@ -117,10 +117,12 @@ _ACOES = {"abrir_site", "volume", "midia", "iniciar_ditado", "jogar_sozinho"}
 def normalizar_comando(texto: str, nome_assistente: str = "jarvis") -> str:
     """Minúsculas, sem acento, sem pontuação e sem o nome do assistente no início."""
     texto = normalizar_nome(texto.translate(_PONTUACAO))
-    nome = re.escape(normalizar_nome(nome_assistente))
-    # Tira a chamada do começo: "hey jarvis", "ei jarvis", "oi jarvis", "jarvis".
+    # `nome_assistente` pode trazer vários nomes separados por "|" (nome, apelidos
+    # e a palavra de ativação): qualquer um deles é tirado do começo.
+    nomes = "|".join(re.escape(normalizar_nome(n)) for n in nome_assistente.split("|") if n.strip())
+    # Tira a chamada do começo: "hey spike", "ei jarvis", "oi spaik", "spike".
     # O Whisper às vezes escreve "hey" como "ei", "hei" ou "rei".
-    texto = re.sub(rf"^(?:(?:hey|hei|ei|oi|ola|rei)\s+)?{nome}(?:\s+|$)", "", texto)
+    texto = re.sub(rf"^(?:(?:hey|hei|ei|oi|ola|rei)\s+)?(?:{nomes})(?:\s+|$)", "", texto)
     return texto.strip()
 
 

@@ -4,6 +4,8 @@ Assistente pessoal para Windows que conversa em português, abre programas e sit
 controla o sistema e joga de forma básica. "Jarvis" é só o nome do assistente:
 o projeto não usa marcas, falas, vozes ou sons de nenhum personagem ou franquia.
 
+> **Nome do assistente: Spike** (o projeto e o pacote Python continuam se chamando `jarvis`). A ativação por voz ainda é "Hey Jarvis" (`wake_word.frase`), porque não existe modelo pronto de "Hey Spike".
+>
 > **Estado atual: Fase 7 (todas as fases do plano).** Roda na bandeja do Windows, com um HUD
 > sempre no topo, e pode iniciar com o Windows. Conversa por voz com wake word ("Hey Jarvis") ou
 > push-to-talk (`Ctrl+Alt+J`), barge-in, modos ativo/descansando/escuta desligada, as skills do

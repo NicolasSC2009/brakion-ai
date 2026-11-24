@@ -27,8 +27,8 @@ class AcoesBandeja:
     sair: Callable[[], None]
 
 
-def desenhar_icone(cor: str = "#5b8def") -> QIcon:
-    """Ícone próprio, desenhado em código: um círculo com um J."""
+def desenhar_icone(cor: str = "#5b8def", letra: str = "S") -> QIcon:
+    """Ícone próprio, desenhado em código: um círculo com a inicial do assistente."""
     pixmap = QPixmap(64, 64)
     pixmap.fill(Qt.GlobalColor.transparent)
     pintor = QPainter(pixmap)
@@ -40,13 +40,13 @@ def desenhar_icone(cor: str = "#5b8def") -> QIcon:
     fonte = QFont("Segoe UI", 30)
     fonte.setBold(True)
     pintor.setFont(fonte)
-    pintor.drawText(pixmap.rect(), Qt.AlignmentFlag.AlignCenter, "J")
+    pintor.drawText(pixmap.rect(), Qt.AlignmentFlag.AlignCenter, letra)
     pintor.end()
     return QIcon(pixmap)
 
 
 class Bandeja(QSystemTrayIcon):
-    def __init__(self, acoes: AcoesBandeja, nome: str = "Jarvis") -> None:
+    def __init__(self, acoes: AcoesBandeja, nome: str = "Spike") -> None:
         super().__init__(desenhar_icone())
         self.acoes = acoes
         self.nome = nome

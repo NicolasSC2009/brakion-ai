@@ -135,7 +135,7 @@ def test_memoria_curta_descarta_trocas_antigas() -> None:
 
 def test_prompt_tem_personalidade_data_e_skills(cfg, agora_fixo) -> None:
     prompt = montar_prompt_sistema(cfg, REGISTRO.listar(), agora_fixo)
-    assert "Jarvis" in prompt and '"senhor"' in prompt
+    assert "Você é Spike" in prompt and '"senhor"' in prompt
     assert "23 de novembro de 2026" in prompt and "14 horas e 35 minutos" in prompt
     assert "abrir_site" in prompt and "youtube" in prompt
 
@@ -192,7 +192,7 @@ def test_config_real_carrega(tmp_path) -> None:
     assert "segredos" not in cfg.model_dump()
     # Arquivo inexistente cai nos padrões.
     padrao = carregar_config(tmp_path / "nao_existe.yaml", segredos=Segredos(_env_file=None))
-    assert padrao.assistente.nome == "Jarvis"
+    assert padrao.assistente.nome == "Spike"
 
 
 def test_chave_vazia_conta_como_ausente(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -104,7 +104,7 @@ def criar_componentes(cfg: Config) -> Componentes:
         reprodutor=Reprodutor(saida),
         vad_gravacao=SileroVAD(),
         vad_barge_in=SileroVAD(),
-        stt=TranscritorWhisper(cfg.stt, PASTA_MODELOS),
+        stt=TranscritorWhisper(cfg.stt, PASTA_MODELOS, cfg.assistente.nome),
         tts=TTSComFallback(
             cfg.tts, SintetizadorEdge(cfg.tts), SintetizadorPiper(cfg.tts, PASTA_MODELOS)
         ),
@@ -287,7 +287,7 @@ class SessaoVoz:
     async def dormir(self) -> None:
         self.falador.interromper()
         self.maquina.mudar_ativacao(Ativacao.DORMINDO)
-        self._status("(descansando: diga 'Hey Jarvis, acorda' ou aperte o atalho)")
+        self._status(f"(descansando: diga '{self.cfg.wake_word.frase}, acorda' ou aperte o atalho)")
         await self.falar_simples(f"Estarei descansando, {self.trat}.")
 
     async def desligar_escuta(self) -> None:
@@ -407,7 +407,7 @@ class SessaoVoz:
             return
         dormindo = self.maquina.ativacao is Ativacao.DORMINDO
         texto = await self.ouvir(pedido)
-        comando = detectar_comando_ativacao(texto, self.cfg.assistente.nome)
+        comando = detectar_comando_ativacao(texto, self.cfg.assistente.chamadas)
 
         if dormindo:
             # Dormindo, só "acorda" vale; o resto é ignorado em silêncio.
@@ -427,7 +427,8 @@ class SessaoVoz:
                 self._jogo_silencios = 0
                 self._ir(Estado.OCIOSO)
                 await self.falar_simples(
-                    f"Vou esperar, {self.trat}. Diga Hey Jarvis quando quiser continuar o jogo."
+                    f"Vou esperar, {self.trat}. Diga {self.cfg.wake_word.frase} "
+                    "quando quiser continuar o jogo."
                 )
             else:
                 self._ir(Estado.OCIOSO)
@@ -564,7 +565,7 @@ class SessaoVoz:
             falar = self.cfg.atalhos.falar.upper()
             _imprimir("\nModo voz ativo.")
             if self.comp.wake is not None:
-                _imprimir(f"  Diga 'Hey Jarvis' ou aperte {falar} e fale.")
+                _imprimir(f"  Diga '{self.cfg.wake_word.frase}' ou aperte {falar} e fale.")
             else:
                 _imprimir(f"  Aperte {falar} e fale (wake word indisponível; veja o log).")
             _imprimir(f"  {self.cfg.atalhos.ativacao.upper()}: descansar / reativar.")
@@ -582,7 +583,7 @@ class SessaoVoz:
                     with contextlib.suppress(Exception):
                         await self.falar_simples(f"Desculpe, {self.trat}, algo deu errado.")
         finally:
-            self.assistente.ctx.agente.parar("Jarvis encerrado")
+            self.assistente.ctx.agente.parar("assistente encerrado")
             atalhos.remover_todos()
             self.falador.interromper()
             self._parar_escuta()
@@ -606,7 +607,7 @@ async def testar_wake_word(cfg: Config, segundos: float = 60.0) -> None:
     microfone = Microfone(entrada)
     microfone.abrir()
     fila = microfone.assinar()
-    print(f"Diga 'Hey Jarvis' algumas vezes (limiar atual: {cfg.wake_word.limiar}).")
+    print(f"Diga '{cfg.wake_word.frase}' algumas vezes (limiar atual: {cfg.wake_word.limiar}).")
     print(f"Mostrando por {segundos:.0f} s. Ctrl+C encerra.\n")
     maior = 0.0
     fim = asyncio.get_running_loop().time() + segundos

@@ -44,8 +44,18 @@ class Segredos(BaseSettings):
 
 
 class AssistenteCfg(BaseModel):
-    nome: str = "Jarvis"
+    nome: str = "Spike"
     tratamento: str = "senhor"
+    # Outras formas como o nome aparece na transcrição (o Whisper escreve
+    # "Spike" de vários jeitos). Servem para tirar o nome do começo dos comandos.
+    apelidos: list[str] = Field(
+        default_factory=lambda: ["spaik", "spaike", "spaique", "espaique", "espaike", "espaik"]
+    )
+
+    @property
+    def chamadas(self) -> str:
+        """Nome + apelidos + 'jarvis' (a palavra de ativação), separados por '|'."""
+        return "|".join([self.nome, *self.apelidos, "jarvis"])
 
 
 class ProvedorCfg(BaseModel):
@@ -180,6 +190,8 @@ class WakeWordCfg(BaseModel):
     ativo: bool = True
     # Modelo pré-treinado do openWakeWord (frase: "hey Jarvis").
     modelo: str = "hey_jarvis"
+    # Como a frase de ativação é dita (aparece nas mensagens). Muda junto com o modelo.
+    frase: str = "Hey Jarvis"
     # Nota mínima (0 a 1). Calibre com: python -m jarvis --testar-wake-word
     limiar: float = Field(default=0.5, gt=0, lt=1)
 

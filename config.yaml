@@ -1,7 +1,7 @@
 # Configurações do Jarvis (nada sensível aqui: chaves ficam no .env).
 
 assistente:
-  nome: Jarvis
+  nome: Spike
   tratamento: senhor
 
 llm:
@@ -139,6 +139,9 @@ wake_word:
   ativo: true
   # Frase de ativação: "Hey Jarvis" (modelo pré-treinado do openWakeWord, roda local).
   modelo: hey_jarvis
+  # Como a frase é dita (aparece nas mensagens). Não existe modelo pronto de
+  # "Hey Spike": por enquanto a ativação continua sendo "Hey Jarvis".
+  frase: Hey Jarvis
   # Nota mínima para ativar (0 a 1). Mais baixo = ativa mais fácil, mas com mais
   # ativações falsas. Calibre com: python -m jarvis --testar-wake-word
   limiar: 0.5

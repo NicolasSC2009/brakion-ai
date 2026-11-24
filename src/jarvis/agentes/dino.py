@@ -377,9 +377,7 @@ class AgenteDino(AgenteDeJogo):
             (0, 200, 255),
             1,
         )
-        cv2.imshow(
-            "Jarvis - visão do agente (F12 para parar)", cv2.resize(imagem, None, fx=2, fy=2)
-        )
+        cv2.imshow("Visão do agente (F12 para parar)", cv2.resize(imagem, None, fx=2, fy=2))
         cv2.waitKey(1)
 
 

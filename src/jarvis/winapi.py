@@ -256,6 +256,6 @@ def notificar(titulo: str, mensagem: str) -> None:
     try:
         from winotify import Notification
 
-        Notification(app_id="Jarvis", title=titulo, msg=mensagem, duration="long").show()
+        Notification(app_id=titulo, title=titulo, msg=mensagem, duration="long").show()
     except Exception as erro:
         log.warning("Não consegui mostrar a notificação: %s", erro)

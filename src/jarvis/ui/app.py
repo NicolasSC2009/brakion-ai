@@ -113,7 +113,9 @@ def executar_app(cfg: Config) -> int:
 
     if ja_esta_rodando():
         QMessageBox.information(
-            None, cfg.assistente.nome, "O Jarvis já está aberto (veja o ícone na bandeja)."
+            None,
+            cfg.assistente.nome,
+            f"O {cfg.assistente.nome} já está aberto (veja o ícone na bandeja).",
         )
         return 0
 

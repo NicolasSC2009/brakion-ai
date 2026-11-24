@@ -474,3 +474,20 @@ async def test_nao_entendeu(montar) -> None:
     await sessao.atender(Pedido("atalho"))
     assert provedor.chamadas == []
     assert sessao.maquina.estado is Estado.OCIOSO
+
+
+@pytest.mark.parametrize(
+    "frase",
+    [
+        "Spike, que horas são?",
+        "Ei Spaik, que horas são",
+        "Hey Jarvis, que horas são",
+        "Espaique que horas são",
+    ],
+)
+def test_comandos_aceitam_spike_variacoes_e_jarvis(frase: str) -> None:
+    from jarvis.config import AssistenteCfg
+
+    chamadas = AssistenteCfg().chamadas
+    assert normalizar_comando(frase, chamadas) == "que horas sao"
+    assert detectar_intent(frase, {}, chamadas) is not None
