@@ -149,6 +149,8 @@ def executar_app(cfg: Config) -> int:
     bandeja = Bandeja(acoes, cfg.assistente.nome)
     ponte.evento.connect(hud.ao_evento)
     ponte.evento.connect(bandeja.ao_evento)
+    # "Jarvis, se desliga" (confirmado por voz) fecha tudo, igual ao Sair da bandeja.
+    ponte.evento.connect(lambda tipo, _dados: sair() if tipo == "encerrar" else None)
 
     bandeja.show()
     hud.show()

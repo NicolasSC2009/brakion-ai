@@ -63,6 +63,7 @@ log = logging.getLogger(__name__)
 # Áudio guardado antes do disparo do barge-in: o começo da sua frase.
 _MS_ANTES_DO_BARGE_IN = 900
 _BLOCOS_RECENTES = int(2.0 * TAXA / TAMANHO_BLOCO)  # ~2 s
+DICA_CONFIRMACAO = "Sim. Não. Pode. Confirmo. Pode sim. Cancela. Não, obrigado."
 # Tentativas seguidas sem fala (~6 s cada) antes de encerrar o ditado sozinho.
 _DITADO_MAX_SILENCIOS = 5
 # No jogo: tentativas seguidas sem resposta antes de parar de ouvir sozinho.
@@ -171,6 +172,8 @@ class SessaoVoz:
         self._pedido_pendente = False
         self._confirmando = False
         self._encerrar_gravacao = asyncio.Event()
+        # True depois de um 'Jarvis, se desliga' confirmado: a sessão termina.
+        self.encerrado = False
         self._recentes: deque[Bloco] = deque(maxlen=_BLOCOS_RECENTES)
         self._estava_falando = False
         self._tarefa_escuta: asyncio.Task[None] | None = None
@@ -331,8 +334,11 @@ class SessaoVoz:
         if self.maquina.estado is Estado.FALANDO:
             self._ir(Estado.OCIOSO)
 
-    async def ouvir(self, pedido: Pedido | None = None) -> str:
-        """Grava uma frase e devolve o texto ("" se não entendeu)."""
+    async def ouvir(self, pedido: Pedido | None = None, vocabulario: str | None = None) -> str:
+        """Grava uma frase e devolve o texto ("" se não entendeu).
+
+        `vocabulario`: palavras esperadas agora (ex.: sim/não), como dica para o Whisper.
+        """
         pedido = pedido or Pedido("interno")
         self._pedido_pendente = False
         self._ir(Estado.OUVINDO)
@@ -353,13 +359,34 @@ class SessaoVoz:
             return ""
         crono = Cronometro()
         # Num jogo, as palavras esperadas viram dica para o Whisper.
-        texto = await self.stt.transcrever(audio, self.assistente.jogos.vocabulario())
+        texto = await self.stt.transcrever(
+            audio, vocabulario or self.assistente.jogos.vocabulario()
+        )
         crono.marcar("stt")
         duracao = audio.size / TAXA
         log.info("STT: %.1f s de áudio em %s", duracao, crono.resumo())
         if self.benchmark:
             _imprimir(f"  [tempos] fala={duracao:.1f}s stt={crono.marcas['stt']:.0f}ms")
         return texto
+
+    async def encerrar_por_voz(self) -> None:
+        """Fecha o Jarvis de vez, depois de um "sim" explícito.
+
+        Diferente de "pode descansar" e "desliga a escuta": depois disto ele não
+        ouve mais nada, nem o atalho; só volta abrindo o programa de novo.
+        """
+        pergunta = (
+            f"Quer mesmo me fechar, {self.trat}? Depois disso eu só volto "
+            "se o programa for aberto de novo."
+        )
+        if not await self.confirmar_por_voz(pergunta):
+            await self.falar_simples(f"Tudo bem, {self.trat}. Continuo por aqui.")
+            return
+        await self.falar_simples(f"Até logo, {self.trat}.")
+        log.info("Encerrado por voz")
+        self.encerrado = True
+        # No modo app, a interface fecha a bandeja e o HUD ao receber este evento.
+        self.eventos.publicar("encerrar")
 
     async def confirmar_por_voz(self, pergunta: str) -> bool:
         """Pergunta em voz alta e só aceita um "sim" explícito."""
@@ -371,7 +398,8 @@ class SessaoVoz:
             _imprimir(f"\n{self.cfg.assistente.nome}: {pergunta}")
             self.reprodutor.enfileirar(await self.tts.sintetizar(pergunta))
             await self.reprodutor.aguardar()
-            resposta = await self.ouvir()
+            # Sem a dica, um "Sim." curto virava "Sengue." em 3 de 3 vozes testadas.
+            resposta = await self.ouvir(vocabulario=DICA_CONFIRMACAO)
             _imprimir(f"Você: {resposta or '(nada)'}")
             return eh_confirmacao(resposta)
         finally:
@@ -455,6 +483,8 @@ class SessaoVoz:
             await self.desligar_escuta()
         elif comando is ComandoAtivacao.ACORDAR:
             await self.falar_simples(f"Já estou aqui, {self.trat}.")
+        elif comando is ComandoAtivacao.ENCERRAR:
+            await self.encerrar_por_voz()
         else:
             await self.responder(texto)
             if self.ditado:
@@ -584,7 +614,7 @@ class SessaoVoz:
             _imprimir("  Ctrl+C neste terminal encerra.\n")
             await self.falar_simples(f"Às suas ordens, {self.trat}.")
 
-            while True:
+            while not self.encerrado:
                 pedido = await self._pedidos.get()
                 try:
                     await self.atender(pedido)

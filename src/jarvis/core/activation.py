@@ -17,9 +17,25 @@ class ComandoAtivacao(StrEnum):
     DORMIR = "dormir"
     DESLIGAR_ESCUTA = "desligar_escuta"
     ACORDAR = "acordar"
+    # Fecha o programa de vez (só volta abrindo de novo). Sempre pede confirmação.
+    ENCERRAR = "encerrar"
 
 
+_ASSISTENTE = r"(?:o )?(?:jarvis|assistente|programa)"
 _REGRAS: list[tuple[ComandoAtivacao, re.Pattern[str]]] = [
+    (
+        # Nunca casa com "desliga o computador": só "se desligar", "encerra",
+        # ou o verbo seguido do próprio nome ("fecha o Jarvis").
+        ComandoAtivacao.ENCERRAR,
+        re.compile(
+            r"^(?:pode )?(?:se )?(?:encerra|encerrar|encerre|finaliza|finalizar)"
+            rf"(?: {_ASSISTENTE})?$"
+            r"|^(?:pode )?se (?:desligar|desliga|desligue|fechar|fecha|feche)(?: de vez)?$"
+            r"|^(?:desliga|desligar|desligue|fecha|fechar|feche|sai|sair|saia)"
+            rf" (?:do |da )?{_ASSISTENTE}(?: de vez)?$"
+            r"|^(?:desliga|desligar|desligue|fecha|fechar|feche) (?:voce|a si mesmo)(?: de vez)?$"
+        ),
+    ),
     (
         ComandoAtivacao.DESLIGAR_ESCUTA,
         re.compile(

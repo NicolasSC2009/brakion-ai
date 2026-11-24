@@ -492,3 +492,44 @@ def test_comandos_aceitam_spike_variacoes_e_jarvis(frase: str) -> None:
     chamadas = AssistenteCfg(nome="Spike", apelidos=["spaik", "espaique"]).chamadas
     assert normalizar_comando(frase, chamadas) == "que horas sao"
     assert detectar_intent(frase, {}, chamadas) is not None
+
+
+# ================= "Jarvis, se desliga" =================
+
+
+@pytest.mark.parametrize(
+    "frase",
+    ["Jarvis, pode se desligar", "jarvis se desliga", "encerra", "fecha o jarvis", "desliga você"],
+)
+def test_frases_de_encerrar(frase: str) -> None:
+    assert detectar_comando_ativacao(frase, "Jarvis") is ComandoAtivacao.ENCERRAR
+
+
+@pytest.mark.parametrize(
+    "frase",
+    ["desliga o computador", "desliga", "fecha o chrome", "encerra o jogo", "desliga a escuta"],
+)
+def test_frases_que_nao_encerram(frase: str) -> None:
+    assert detectar_comando_ativacao(frase, "Jarvis") is not ComandoAtivacao.ENCERRAR
+
+
+async def test_encerrar_so_com_sim_explicito(montar) -> None:
+    sessao, provedor = montar(["Jarvis, pode se desligar", "não"])
+    eventos: list[str] = []
+    sessao.eventos.assinar(lambda tipo, _dados: eventos.append(tipo))
+    await sessao.atender(Pedido("wake"))
+    assert not sessao.encerrado and "encerrar" not in eventos
+
+    sessao, provedor = montar(["fecha o jarvis", "sim"])
+    sessao.eventos.assinar(lambda tipo, _dados: eventos.append(tipo))
+    await sessao.atender(Pedido("wake"))
+    assert sessao.encerrado and "encerrar" in eventos
+    assert provedor.chamadas == []  # não passa pelo LLM
+
+
+async def test_confirmacao_por_voz_manda_dica_de_sim_e_nao(montar) -> None:
+    from jarvis.core.voice_loop import DICA_CONFIRMACAO
+
+    sessao, _ = montar(["fecha o jarvis", "sim"])
+    await sessao.atender(Pedido("wake"))
+    assert sessao.comp.stt.vocabularios == [None, DICA_CONFIRMACAO]

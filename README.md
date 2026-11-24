@@ -254,6 +254,12 @@ Sem microfone (ou com o microfone ocupado), o Jarvis avisa e abre o modo texto.
 | **Ativo** | "Hey Jarvis" e o atalho | — | — |
 | **Descansando** | só "Hey Jarvis, acorda" (o resto é ignorado, nada vai para a nuvem) | "Jarvis, pode descansar" ou `Ctrl+Alt+K` | "Hey Jarvis, acorda" ou `Ctrl+Alt+K` |
 | **Escuta desligada** | nada: o microfone fica **fechado** | "Jarvis, desligar escuta" | só `Ctrl+Alt+K` (o microfone está fechado, então voz não tem como funcionar) |
+| **Fechado** | nada: o programa fecha de vez | "Jarvis, pode se desligar" / "fecha o Jarvis" / "Jarvis, encerra" (ele pergunta antes; só um "sim" fecha) ou **Sair** no ícone da bandeja | abrir de novo (atalho do Jarvis, ou ele abre sozinho com o Windows se você ativou) |
+
+"Desliga o computador" continua sendo o comando de desligar o PC, nunca o de fechar o Jarvis.
+
+Nas confirmações por voz, o Whisper recebe a dica "sim, não, pode, confirmo": sem ela, um "Sim."
+curto virava "Sengue." nos testes (3 de 3 vozes); com ela, acertou 15 de 15.
 
 ### Wake word: calibrando com a sua voz
 
