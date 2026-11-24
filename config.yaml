@@ -7,7 +7,9 @@ assistente:
 llm:
   # Ordem de tentativa. Provedores sem chave no .env são pulados.
   # O Ollama não precisa de chave, mas precisa estar rodando no PC.
-  ordem: [groq, gemini, ollama]
+  # groq_qwen usa a mesma chave do Groq, mas no Groq o limite por minuto é POR MODELO:
+  # quando o gpt-oss bate no limite, o Qwen ainda tem cota (e chama ferramentas em ~0,6 s).
+  ordem: [groq, groq_qwen, gemini, ollama]
   provedores:
     groq:
       base_url: https://api.groq.com/openai/v1
@@ -17,12 +19,25 @@ llm:
       # texto duplicado ou truncado; "medium" ficou consistente e custa ~0,3 s a mais.
       esforco_raciocinio: medium
       chave_env: GROQ_API_KEY
+    groq_qwen:
+      base_url: https://api.groq.com/openai/v1
+      modelo: qwen/qwen3.8-27b
+      chave_env: GROQ_API_KEY
     gemini:
       base_url: https://generativelanguage.googleapis.com/v1beta/openai/
       # O alias gemini-flash-latest vivia retornando 503 (alta demanda) nos testes.
       modelo: gemini-3.5-flash
       esforco_raciocinio: low
       chave_env: GEMINI_API_KEY
+    # Reserva extra opcional (verificado em nov/2026): os modelos ":free" do OpenRouter
+    # dão ~50 pedidos por dia sem comprar créditos. Para usar: ponha OPENROUTER_API_KEY
+    # no .env, descomente o bloco, veja os modelos grátis com --listar-modelos (os que
+    # terminam em ":free" e aceitam ferramentas) e acrescente openrouter em `ordem`,
+    # antes do ollama. O Cerebras não entrou: hoje ele só tem crédito de teste com cartão.
+    # openrouter:
+    #   base_url: https://openrouter.ai/api/v1
+    #   modelo: <um modelo que termine em :free>
+    #   chave_env: OPENROUTER_API_KEY
     ollama:
       base_url: http://localhost:11434/v1
       modelo: qwen2.5:7b
@@ -171,7 +186,7 @@ wake_word:
   # Como a frase é dita (aparece nas mensagens). Se trocar o modelo, troque aqui também.
   frase: Hey Jarvis
   # Nota mínima para ativar (0 a 1). Mais baixo = ativa mais fácil, mas com mais
-  # ativações falsas. Calibre com: python -m jarvis --testar-wake-word
+  # ativações falsas. Calibre com a sua voz: python -m jarvis --calibrar-wake-word
   limiar: 0.5
 
 barge_in:

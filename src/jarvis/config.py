@@ -28,6 +28,8 @@ class Segredos(BaseSettings):
 
     groq_api_key: SecretStr | None = None
     gemini_api_key: SecretStr | None = None
+    # Só os nomes declarados aqui são lidos do .env (extra="ignore").
+    openrouter_api_key: SecretStr | None = None
 
     def chave(self, nome_env: str | None) -> str | None:
         """Devolve o valor da chave pelo nome da variável (ex.: `GROQ_API_KEY`).

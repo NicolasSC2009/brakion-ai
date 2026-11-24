@@ -28,7 +28,7 @@ def test_com_groq_nao_aquece_ollama(monkeypatch) -> None:
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     cfg = _cfg(groq_api_key="gsk_teste")
     llm = criar_llm(cfg)
-    assert llm.disponiveis() == ["groq", "ollama"]
+    assert llm.disponiveis() == ["groq", "groq_qwen", "ollama"]
     assert provedor_para_aquecer(cfg, llm) is None
 
 

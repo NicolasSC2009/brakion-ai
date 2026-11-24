@@ -187,7 +187,7 @@ def test_config_real_carrega(tmp_path) -> None:
     from jarvis.config import CONFIG_PADRAO, Segredos
 
     cfg = carregar_config(CONFIG_PADRAO, segredos=Segredos(_env_file=None))
-    assert cfg.llm.ordem == ["groq", "gemini", "ollama"]
+    assert cfg.llm.ordem == ["groq", "groq_qwen", "gemini", "ollama"]
     assert cfg.llm.provedores["ollama"].chave_env is None
     assert "segredos" not in cfg.model_dump()
     # Arquivo inexistente cai nos padrões.

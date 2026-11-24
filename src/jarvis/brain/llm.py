@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol
@@ -78,6 +79,12 @@ class LLMComFallback:
 
     # Retry-After acima disso: troca de provedor em vez de esperar.
     ESPERA_MAXIMA_S = 4.0
+    # Provedor que esgotou as tentativas "descansa" e vai para o fim da fila nas
+    # próximas perguntas. Sem isso, com o Gemini fora do ar (503 o dia todo nos
+    # testes), CADA pergunta esperava os timeouts dele: uma resposta levou 80 s.
+    DESCANSO_S = 120.0  # queda, timeout, 503
+    DESCANSO_DEFINITIVO_S = 1800.0  # chave inválida, modelo que não existe mais
+    DESCANSO_MAXIMO_S = 600.0
 
     def __init__(
         self,
@@ -85,21 +92,48 @@ class LLMComFallback:
         max_tentativas: int = 2,
         espera_base_s: float = 1.0,
         dormir: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        relogio: Callable[[], float] = time.monotonic,
     ) -> None:
         self.provedores = list(provedores)
         self.max_tentativas = max_tentativas
         self.espera_base_s = espera_base_s
         self._dormir = dormir
+        self._relogio = relogio
+        self._descansa_ate: dict[str, float] = {}
         self.ultimo_provedor: str | None = None
 
     def disponiveis(self) -> list[str]:
         return [p.nome for p in self.provedores if p.disponivel()]
 
+    def descansando(self) -> list[str]:
+        agora = self._relogio()
+        return [nome for nome, ate in self._descansa_ate.items() if ate > agora]
+
+    def _descansar(self, nome: str, erro: LLMErro) -> None:
+        pedida = getattr(erro, "espera_s", None)
+        if isinstance(erro, LLMErroDefinitivo):
+            duracao = self.DESCANSO_DEFINITIVO_S
+        elif pedida:
+            # Limite por minuto (429): o próprio provedor diz quando volta.
+            duracao = max(5.0, pedida)
+        else:
+            duracao = self.DESCANSO_S
+        duracao = min(duracao, self.DESCANSO_DEFINITIVO_S)
+        self._descansa_ate[nome] = self._relogio() + duracao
+        log.info("LLM %s descansa por %.0f s", nome, duracao)
+
+    def _em_ordem(self) -> list[ProvedorLLM]:
+        """Quem está descansando vai para o fim da fila (e não some: se todos
+        falharam há pouco, ainda vale tentar em vez de desistir)."""
+        descansando = set(self.descansando())
+        prontos = [p for p in self.provedores if p.nome not in descansando]
+        return prontos + [p for p in self.provedores if p.nome in descansando]
+
     async def stream(
         self, mensagens: list[Mensagem], ferramentas: list[dict[str, Any]]
     ) -> AsyncIterator[Evento]:
         falhas: list[str] = []
-        for provedor in self.provedores:
+        for provedor in self._em_ordem():
             if not provedor.disponivel():
                 continue
             for tentativa in range(self.max_tentativas):
@@ -109,6 +143,7 @@ class LLMComFallback:
                         emitiu = True
                         yield evento
                     self.ultimo_provedor = provedor.nome
+                    self._descansa_ate.pop(provedor.nome, None)
                     return
                 except LLMErro as erro:
                     if emitiu:
@@ -118,19 +153,14 @@ class LLMComFallback:
                     )
                     falhas.append(f"{provedor.nome}: {erro}")
                     ultima = tentativa == self.max_tentativas - 1
-                    if isinstance(erro, LLMErroDefinitivo) or ultima:
+                    pedida = getattr(erro, "espera_s", None)
+                    # Esperar 20 s calado é pior do que usar outro provedor.
+                    muito_longa = pedida is not None and pedida > self.ESPERA_MAXIMA_S
+                    if isinstance(erro, LLMErroDefinitivo) or ultima or muito_longa:
+                        self._descansar(provedor.nome, erro)
                         break
                     espera = self.espera_base_s * 2**tentativa
-                    pedida = getattr(erro, "espera_s", None)
                     if pedida is not None:
-                        if pedida > self.ESPERA_MAXIMA_S:
-                            # Esperar 20 s calado é pior do que usar outro provedor.
-                            log.info(
-                                "%s pediu %.0f s de espera; indo para o próximo",
-                                provedor.nome,
-                                pedida,
-                            )
-                            break
                         espera = max(espera, pedida)
                     await self._dormir(espera)
         raise LLMErro("Nenhum provedor de LLM respondeu. " + "; ".join(falhas))

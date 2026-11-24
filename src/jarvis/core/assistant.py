@@ -24,7 +24,13 @@ from jarvis.brain.llm import ChamadasFerramenta, LLMComFallback, LLMErro, TextoP
 from jarvis.brain.memory import MemoriaCurta
 from jarvis.brain.prompt import montar_prompt_sistema
 from jarvis.config import Config
-from jarvis.core.intents import detectar_comando_especial, detectar_intent, resposta_local
+from jarvis.core.intents import (
+    detectar_comando_especial,
+    detectar_intent,
+    detectar_sequencia,
+    resposta_local,
+    resposta_sequencia,
+)
 from jarvis.core.metrics import Cronometro
 from jarvis.core.state import Estado
 from jarvis.dev.servico import ServicoDev
@@ -102,14 +108,26 @@ class Assistente:
                 yield resposta
                 return
 
-            intent = None
+            intents = None
             if self.cfg.intents_locais.ativo:
-                intent = detectar_intent(
-                    texto, self.cfg.web.favoritos, self.cfg.assistente.chamadas
-                )
-            if intent is not None:
-                resultado = await self.registro.executar(intent.skill, intent.args, self.ctx)
-                resposta = resposta_local(intent, resultado, trat)
+                chamadas = self.cfg.assistente.chamadas
+                # Sequência primeiro: "minimiza tudo e abre os downloads" não pode virar
+                # "minimizar a janela 'tudo e abre os downloads'". Ela só vale se TODAS as
+                # partes forem atalhos, então "pedra, papel e tesoura" cai no atalho inteiro.
+                intents = detectar_sequencia(texto, self.cfg.web.favoritos, chamadas)
+                if not intents:
+                    unico = detectar_intent(texto, self.cfg.web.favoritos, chamadas)
+                    intents = [unico] if unico else None
+            if intents:
+                resultados = []
+                for intent in intents:  # em ordem: "minimiza tudo e abre os downloads"
+                    resultados.append(
+                        await self.registro.executar(intent.skill, intent.args, self.ctx)
+                    )
+                if len(intents) == 1:
+                    resposta = resposta_local(intents[0], resultados[0], trat)
+                else:
+                    resposta = resposta_sequencia(intents, resultados, trat)
                 crono.marcar("intent_local")
                 self.memoria.adicionar_troca(
                     [

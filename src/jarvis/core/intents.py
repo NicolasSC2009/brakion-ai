@@ -93,6 +93,22 @@ _NOTICIAS = re.compile(
     r"(?:principais )?(?:noticias|manchetes)(?: principais)?"
     r"(?: d[eo] (?P<secao>mundo|brasil|esportes|tecnologia|economia|dia|hoje|agora))?$"
 )
+_NAO_PERTURBE_LIGA = re.compile(
+    r"^(?:liga|ligar|ligue|ativa|ativar|ative|entra no|entrar no|coloca no|poe no|bota no)"
+    r" (?:o )?(?:modo )?nao perturbe$|^(?:modo )?nao perturbe$"
+)
+_NAO_PERTURBE_DESLIGA = re.compile(
+    r"^(?:desliga|desligar|desligue|desativa|desativar|desative|sai do|sair do|tira do)"
+    r" (?:o )?(?:modo )?nao perturbe$"
+)
+_LEMBRETES = re.compile(
+    r"^(?:quais|que) (?:sao )?(?:os )?(?:meus )?(?:lembretes|timers)"
+    r"(?: (?:tenho|eu tenho|marcados))?$"
+    r"|^(?:lista|listar|mostra|mostrar) (?:os )?(?:meus )?lembretes$|^(?:meus )?lembretes$"
+)
+# Comandos encadeados: "minimiza tudo e abre a pasta downloads".
+_SEPARADOR = re.compile(r"\s+(?:e depois|e entao|e em seguida|depois|e)\s+")
+MAX_PASSOS = 3
 _HABILIDADES = re.compile(
     r"^(?:o que (?:voce|vc) (?:sabe|consegue|pode) fazer|quais (?:sao )?(?:os )?seus comandos"
     r"|me ajuda|ajuda)$"
@@ -140,6 +156,7 @@ _ACOES = {
     "abrir_pasta",
     "focar_janela",
     "lado_a_lado",
+    "nao_perturbe",
     "ajustar_janela",
     "abrir_configuracao",
     "organizar_downloads",
@@ -214,6 +231,12 @@ def detectar_intent(
         if secao in (None, "dia", "hoje", "agora"):
             secao = "principais"
         return IntentLocal("noticias", {"secao": secao})
+    if _NAO_PERTURBE_LIGA.match(comando):
+        return IntentLocal("nao_perturbe", {"ativar": True})
+    if _NAO_PERTURBE_DESLIGA.match(comando):
+        return IntentLocal("nao_perturbe", {"ativar": False})
+    if _LEMBRETES.match(comando):
+        return IntentLocal("listar_lembretes")
     if _HABILIDADES.match(comando):
         return IntentLocal("listar_habilidades")
     if _DITADO.match(comando):
@@ -223,6 +246,38 @@ def detectar_intent(
     if jogar := _JOGAR.match(comando):
         return _intent_de_jogo(jogar["jogo"])
     return None
+
+
+def detectar_sequencia(
+    texto: str, favoritos: dict[str, str], nome_assistente: str = "jarvis"
+) -> list[IntentLocal] | None:
+    """Vários atalhos numa frase só, ligados por "e" ou "depois".
+
+    Só vale se TODAS as partes forem atalhos: "abre o spotify e toca algo do Queen"
+    tem uma parte que precisa do LLM, então a frase inteira vai para ele.
+    """
+    # Divide ANTES de tirar os acentos: senão o "é" de "que dia é hoje" vira "e"
+    # e a frase é cortada no meio. Cada parte é normalizada pelo detectar_intent.
+    comando = texto.translate(_PONTUACAO).lower().strip()
+    partes = [p for p in _SEPARADOR.split(comando) if p.strip()]
+    if not 2 <= len(partes) <= MAX_PASSOS:
+        return None
+    intents = [detectar_intent(p, favoritos, nome_assistente) for p in partes]
+    if any(i is None for i in intents):
+        return None
+    return intents  # type: ignore[return-value]
+
+
+def resposta_sequencia(
+    intents: list[IntentLocal], resultados: list[SkillResult], tratamento: str
+) -> str:
+    """Uma frase só: "Pronto, senhor. Área de trabalho à mostra. Pasta downloads aberta."."""
+    if all(r.ok for r in resultados) and all(i.skill in _ACOES for i in intents):
+        partes = [_maiuscula(r.mensagem.rstrip(".")) for r in resultados if r.mensagem]
+        return f"Pronto, {tratamento}. " + ". ".join(partes) + "."
+    return " ".join(
+        resposta_local(i, r, tratamento) for i, r in zip(intents, resultados, strict=True)
+    )
 
 
 def _intent_de_jogo(descricao: str) -> IntentLocal | None:

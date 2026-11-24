@@ -104,6 +104,16 @@ eles erram mais. Peça em partes e revise sempre a comparação antes de aplicar
 - Tarefas têm tempo máximo (`programacao.timeout_tarefa_s`, 180 s). Se estourar, a árvore
   de processos inteira é encerrada.
 
+### Vários comandos numa frase
+
+"Minimiza tudo e abre a pasta downloads", "que horas são e como está o tempo", "abre o projeto
+rota sc e roda os testes": se **todas** as partes forem comandos que o Jarvis resolve sozinho, ele
+faz uma por uma, em ordem, sem chamar o LLM, e responde numa frase só. Se alguma parte precisar
+do LLM ("abre o Spotify e toca algo do Queen"), a frase inteira vai para ele. No máximo três
+passos por frase.
+
+Também viraram comandos diretos: "liga/desliga o não perturbe" e "quais são meus lembretes?".
+
 ### Gerenciar o PC
 
 | Você diz | O que acontece |
@@ -265,15 +275,24 @@ curto virava "Sengue." nos testes (3 de 3 vozes); com ela, acertou 15 de 15.
 
 O modelo "hey jarvis" do openWakeWord é gratuito e roda local, mas foi treinado em inglês.
 Com vozes sintéticas em português a nota variou de 0,01 a 1,00 conforme a voz, então vale
-calibrar com a sua:
+calibrar com a sua. O jeito fácil (uns 40 segundos):
 
 ```powershell
-uv run python -m jarvis --testar-wake-word
+uv run python -m jarvis --calibrar-wake-word
 ```
 
-Diga "Hey Jarvis" algumas vezes e veja as notas. Se ficarem abaixo do `wake_word.limiar`
-(padrão 0,5), diminua o limiar no config.yaml (ex.: 0,35). Se ele ativar sozinho com
-conversa normal, aumente. Pronunciar "rêi djárvis", à inglesa, costuma dar notas mais altas.
+1. Ele pede 10 segundos de você falando normalmente **sem** dizer a frase: mede o "ruído".
+2. Depois você diz "Hey Jarvis" cinco vezes: ele mede a nota de cada vez.
+3. Ele sugere um limiar entre os dois (mais perto do ruído do que da sua voz, para ter folga
+   dos dois lados), diz quantas das suas tentativas teriam ativado e pergunta se salva no
+   `config.yaml`. Só o número do `wake_word.limiar` muda; comentários e o resto ficam iguais.
+
+Se a sua voz e o ruído derem notas parecidas, ele avisa: aí o melhor é falar mais perto do
+microfone ou usar o atalho. Nada é gravado em disco. Se o Jarvis da bandeja estiver aberto,
+aperte `Ctrl+Alt+K` antes, para ele não responder durante a calibração, e reinicie ele depois.
+
+Para só ver as notas ao vivo, sem mudar nada: `--testar-wake-word`. Pronunciar "rêi djárvis",
+à inglesa, costuma dar notas mais altas.
 
 ### Interromper falando por cima (barge-in) e o eco
 
@@ -367,7 +386,17 @@ cliente e só troca o endereço. Os provedores são tentados na ordem de `llm.or
 2. erro temporário (limite de uso, timeout, sem internet) → tenta de novo com espera
    crescente (1 s, 2 s, ...) até `max_tentativas`, depois passa para o próximo;
 3. erro definitivo (chave inválida, modelo inexistente) → passa direto para o próximo;
-4. se todos falharem, o Jarvis pede desculpas em vez de travar.
+4. se todos falharem, o Jarvis pede desculpas em vez de travar;
+5. o provedor que esgotou as tentativas **descansa** e vai para o fim da fila: 2 minutos se caiu
+   ou deu timeout, o tempo que o provedor pediu se foi limite por minuto, 30 minutos se a chave
+   ou o modelo são inválidos. Medido: com um provedor fora do ar na frente, a 1ª pergunta levou
+   7,7 s e as seguintes 0,4 s (antes, todas levavam os 7,7 s).
+
+A ordem padrão é `groq` (gpt-oss-120b), `groq_qwen` (Qwen 3.8, mesma chave mas cota por minuto
+separada, chama ferramentas em ~0,6 s), `gemini` e `ollama`. Um bloco comentado no config.yaml
+mostra como acrescentar o OpenRouter (modelos `:free`, ~50 pedidos por dia sem comprar
+créditos, verificado em nov/2026). O Cerebras não entrou: hoje ele só tem crédito de teste com
+cartão, não um plano grátis.
 
 Se a resposta já começou a aparecer e a conexão cair, ele **não** troca de provedor no meio,
 para não misturar duas respostas.

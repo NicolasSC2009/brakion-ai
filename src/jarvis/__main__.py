@@ -65,6 +65,11 @@ def _ler_argumentos(argv: list[str] | None) -> argparse.Namespace:
         action="store_true",
         help="mostra ao vivo a nota do 'Hey Jarvis' para calibrar o limiar",
     )
+    parser.add_argument(
+        "--calibrar-wake-word",
+        action="store_true",
+        help="mede a sua voz e o ambiente e sugere (e salva) o limiar do 'Hey Jarvis'",
+    )
     return parser.parse_args(argv)
 
 
@@ -236,6 +241,13 @@ def main(argv: list[str] | None = None) -> int:
         from jarvis.ui.app import executar_app
 
         return executar_app(cfg)
+    if args.calibrar_wake_word:
+        from jarvis.audio.calibracao import calibrar
+        from jarvis.config import CONFIG_PADRAO
+
+        with contextlib.suppress(KeyboardInterrupt):
+            asyncio.run(calibrar(cfg, args.config or CONFIG_PADRAO))
+        return 0
     if args.testar_wake_word:
         from jarvis.core.voice_loop import testar_wake_word
 
