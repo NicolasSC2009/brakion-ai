@@ -47,6 +47,7 @@ from jarvis.config import PASTA_MODELOS, Config
 from jarvis.core.activation import ComandoAtivacao, detectar_comando_ativacao
 from jarvis.core.assistant import Assistente
 from jarvis.core.db import Lembrete
+from jarvis.core.events import Barramento
 from jarvis.core.hotkeys import Atalhos
 from jarvis.core.metrics import Cronometro
 from jarvis.core.servicos import Servicos, frase_do_lembrete
@@ -127,12 +128,16 @@ class SessaoVoz:
         comp: Componentes,
         benchmark: bool = False,
         servicos: Servicos | None = None,
+        eventos: Barramento | None = None,
     ) -> None:
         self.cfg = cfg
         self.comp = comp
         self.benchmark = benchmark
         self.servicos = servicos
         self.maquina = MaquinaEstados()
+        # Tudo o que acontece vai para o barramento (o HUD e a bandeja assinam).
+        self.eventos = eventos or Barramento()
+        self.maquina.ao_mudar(lambda e, a: self.eventos.publicar("estado", (str(e), str(a))))
         self.microfone = comp.microfone
         self.reprodutor = comp.reprodutor
         self.tts = comp.tts
@@ -261,7 +266,7 @@ class SessaoVoz:
 
     def ao_apertar_falar(self) -> None:
         if self.maquina.ativacao is not Ativacao.ATIVO:
-            _status(f"(descansando; {self.cfg.atalhos.ativacao.upper()} me reativa)")
+            self._status(f"(descansando; {self.cfg.atalhos.ativacao.upper()} me reativa)")
             return
         if self.maquina.estado is Estado.OUVINDO:
             self._encerrar_gravacao.set()
@@ -282,7 +287,7 @@ class SessaoVoz:
     async def dormir(self) -> None:
         self.falador.interromper()
         self.maquina.mudar_ativacao(Ativacao.DORMINDO)
-        _status("(descansando: diga 'Hey Jarvis, acorda' ou aperte o atalho)")
+        self._status("(descansando: diga 'Hey Jarvis, acorda' ou aperte o atalho)")
         await self.falar_simples(f"Estarei descansando, {self.trat}.")
 
     async def desligar_escuta(self) -> None:
@@ -293,7 +298,7 @@ class SessaoVoz:
         self.maquina.mudar_ativacao(Ativacao.DESLIGADO)
         self._parar_escuta()
         atalho = self.cfg.atalhos.ativacao.upper()
-        _status(f"(escuta desligada: o microfone está fechado; {atalho} reativa)")
+        self._status(f"(escuta desligada: o microfone está fechado; {atalho} reativa)")
 
     async def ativar(self) -> None:
         if self.maquina.ativacao is Ativacao.ATIVO:
@@ -305,13 +310,14 @@ class SessaoVoz:
                 log.error("Não consegui reabrir o microfone: %s", erro)
                 return
         self.maquina.mudar_ativacao(Ativacao.ATIVO)
-        _status("(ativo)")
+        self._status("(ativo)")
         await self.falar_simples(f"De volta, {self.trat}.")
 
     # ================= partes do fluxo =================
 
     async def falar_simples(self, texto: str) -> None:
-        print(f"{self.cfg.assistente.nome}: {texto}")
+        _imprimir(f"{self.cfg.assistente.nome}: {texto}")
+        self.eventos.publicar("resposta_fim", texto)
         self._ir(Estado.FALANDO)
         await self.falador.falar(texto)
         if self.maquina.estado is Estado.FALANDO:
@@ -330,7 +336,7 @@ class SessaoVoz:
         inicial = list(pedido.audio_inicial)
         if pedido.desde is not None:
             inicial = [(n, b) for n, b in self._recentes if n > pedido.desde]
-        _status("Ouvindo...")
+        self._status("Ouvindo...")
         audio = await self.microfone.gravar_frase(
             self.comp.vad_gravacao, self.cfg.vad, self._encerrar_gravacao, inicial
         )
@@ -344,7 +350,7 @@ class SessaoVoz:
         duracao = audio.size / TAXA
         log.info("STT: %.1f s de áudio em %s", duracao, crono.resumo())
         if self.benchmark:
-            print(f"  [tempos] fala={duracao:.1f}s stt={crono.marcas['stt']:.0f}ms")
+            _imprimir(f"  [tempos] fala={duracao:.1f}s stt={crono.marcas['stt']:.0f}ms")
         return texto
 
     async def confirmar_por_voz(self, pergunta: str) -> bool:
@@ -354,18 +360,23 @@ class SessaoVoz:
             # Roda no meio de uma resposta (dentro de uma tool): toca a pergunta
             # depois do que já está na fila, sem usar o falar_stream.
             await self.reprodutor.aguardar()
-            print(f"\n{self.cfg.assistente.nome}: {pergunta}")
+            _imprimir(f"\n{self.cfg.assistente.nome}: {pergunta}")
             self.reprodutor.enfileirar(await self.tts.sintetizar(pergunta))
             await self.reprodutor.aguardar()
             resposta = await self.ouvir()
-            print(f"Você: {resposta or '(nada)'}")
+            _imprimir(f"Você: {resposta or '(nada)'}")
             return eh_confirmacao(resposta)
         finally:
             self._confirmando = False
 
     async def responder(self, texto: str) -> None:
         crono = Cronometro()
-        print(f"{self.cfg.assistente.nome}: ", end="", flush=True)
+        _imprimir(f"{self.cfg.assistente.nome}: ", end="", flush=True)
+        self.eventos.publicar("resposta_inicio")
+
+        def mostrar(pedaco: str) -> None:
+            _imprimir(pedaco, end="", flush=True)
+            self.eventos.publicar("resposta_parcial", pedaco)
 
         def primeiro_audio() -> None:
             crono.marcar("primeiro_audio")
@@ -373,16 +384,18 @@ class SessaoVoz:
 
         await self.falador.falar_stream(
             self.assistente.responder(texto),
-            ao_texto=lambda pedaco: print(pedaco, end="", flush=True),
+            ao_texto=mostrar,
             ao_primeiro_audio=primeiro_audio,
         )
-        print()
+        _imprimir()
+        self.eventos.publicar("resposta_fim", self.assistente.ultima_resposta)
+        self.eventos.publicar("jogo", self.assistente.jogos.desenho())
         crono.marcar("total")
         if self.maquina.estado is not Estado.OUVINDO:
             self._ir(Estado.OCIOSO)
         if self.benchmark:
             llm = self.assistente.ultimo_cronometro
-            print(f"  [tempos] {llm.resumo() if llm else ''} | voz: {crono.resumo()}")
+            _imprimir(f"  [tempos] {llm.resumo() if llm else ''} | voz: {crono.resumo()}")
 
     async def atender(self, pedido: Pedido) -> None:
         """Um ciclo completo: ouvir → decidir → responder."""
@@ -421,11 +434,12 @@ class SessaoVoz:
                 self.pedir(Pedido("jogo"))
             return
         if not texto:
-            _status("(não entendi)")
+            self._status("(não entendi)")
             await self.falar_simples(f"Não entendi, {self.trat}. Pode repetir?")
             return
         self._jogo_silencios = 0
-        print(f"Você: {texto}")
+        _imprimir(f"Você: {texto}")
+        self.eventos.publicar("usuario", texto)
         if comando is ComandoAtivacao.DORMIR:
             await self.dormir()
         elif comando is ComandoAtivacao.DESLIGAR_ESCUTA:
@@ -442,11 +456,18 @@ class SessaoVoz:
                 # No jogo, a vez é sua: já ouve a jogada, sem precisar da wake word.
                 self.pedir(Pedido("jogo"))
 
+    # ================= eventos =================
+
+    def _status(self, texto: str) -> None:
+        _imprimir(f"  {texto}", flush=True)
+        self.eventos.publicar("status", texto)
+
     # ================= controle (usado pelas skills) =================
 
     def definir_nao_perturbe(self, ativo: bool) -> None:
         self.nao_perturbe = ativo
-        _status(
+        self.eventos.publicar("nao_perturbe", ativo)
+        self._status(
             "(não perturbe ligado: sem wake word e sem falas por conta própria)"
             if ativo
             else "(não perturbe desligado)"
@@ -474,7 +495,7 @@ class SessaoVoz:
             self._ir(Estado.OCIOSO)
             await self.falar_simples(f"Ditado encerrado, {self.trat}.")
             return
-        print(f"  [ditado] {texto}")
+        _imprimir(f"  [ditado] {texto}")
         try:
             await asyncio.to_thread(winapi.digitar, preparar_ditado(texto))
         except OSError as erro:
@@ -512,7 +533,7 @@ class SessaoVoz:
         except Exception as erro:
             raise ModoVozIndisponivel(f"Alto-falante indisponível: {erro}") from erro
         if not self.stt.carregado:
-            _status("Carregando o reconhecimento de voz (na primeira vez baixa ~480 MB)...")
+            self._status("Carregando o reconhecimento de voz (na primeira vez baixa ~480 MB)...")
         await self.stt.carregar_async()
         # Primeira chamada do scipy custa ~150 ms (filtros e cache); paga agora.
         aplicar_efeito(self._bipe, self.reprodutor.taxa, self.cfg.tts.efeito)
@@ -526,6 +547,7 @@ class SessaoVoz:
             await self.preparar()
             atalhos.registrar(self.cfg.atalhos.falar, self.ao_apertar_falar)
             atalhos.registrar(self.cfg.atalhos.ativacao, self.ao_apertar_ativacao)
+            atalhos.registrar(self.cfg.atalhos.hud, lambda: self.eventos.publicar("hud_alternar"))
             atalhos.iniciar()
             self._iniciar_escuta()
             loop = asyncio.get_running_loop()
@@ -540,13 +562,13 @@ class SessaoVoz:
                 self._em_segundo_plano(self.servicos.agendador.executar())
 
             falar = self.cfg.atalhos.falar.upper()
-            print("\nModo voz ativo.")
+            _imprimir("\nModo voz ativo.")
             if self.comp.wake is not None:
-                print(f"  Diga 'Hey Jarvis' ou aperte {falar} e fale.")
+                _imprimir(f"  Diga 'Hey Jarvis' ou aperte {falar} e fale.")
             else:
-                print(f"  Aperte {falar} e fale (wake word indisponível; veja o log).")
-            print(f"  {self.cfg.atalhos.ativacao.upper()}: descansar / reativar.")
-            print("  Ctrl+C neste terminal encerra.\n")
+                _imprimir(f"  Aperte {falar} e fale (wake word indisponível; veja o log).")
+            _imprimir(f"  {self.cfg.atalhos.ativacao.upper()}: descansar / reativar.")
+            _imprimir("  Ctrl+C neste terminal encerra.\n")
             await self.falar_simples(f"Às suas ordens, {self.trat}.")
 
             while True:
@@ -603,4 +625,10 @@ async def testar_wake_word(cfg: Config, segundos: float = 60.0) -> None:
 
 
 def _status(texto: str) -> None:
-    print(f"  {texto}", file=sys.stdout, flush=True)
+    _imprimir(f"  {texto}", flush=True)
+
+
+def _imprimir(*args, **kwargs) -> None:
+    # No modo --app (pythonw) não há console: sys.stdout pode ser None.
+    if sys.stdout is not None:
+        print(*args, **kwargs)

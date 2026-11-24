@@ -4,10 +4,11 @@ Assistente pessoal para Windows que conversa em português, abre programas e sit
 controla o sistema e joga de forma básica. "Jarvis" é só o nome do assistente:
 o projeto não usa marcas, falas, vozes ou sons de nenhum personagem ou franquia.
 
-> **Estado atual: Fase 6.** Conversa por voz com wake word ("Hey Jarvis") ou push-to-talk
-> (`Ctrl+Alt+J`), barge-in, modos ativo/descansando/escuta desligada, as skills do dia a dia
-> (apps, sites, volume e mídia, clima, lembretes, memória, ditado, tela e sistema), mini-jogos
-> por voz e um agente que joga sozinho o Dino do Chrome. A interface (bandeja/HUD) chega na F7.
+> **Estado atual: Fase 7 (todas as fases do plano).** Roda na bandeja do Windows, com um HUD
+> sempre no topo, e pode iniciar com o Windows. Conversa por voz com wake word ("Hey Jarvis") ou
+> push-to-talk (`Ctrl+Alt+J`), barge-in, modos ativo/descansando/escuta desligada, as skills do
+> dia a dia (apps, sites, volume e mídia, clima, lembretes, memória, ditado, tela e sistema),
+> mini-jogos por voz e um agente que joga sozinho o Dino do Chrome.
 
 ## O que ele sabe fazer
 
@@ -116,9 +117,34 @@ O `--baixar-modelos` é opcional: o modo voz baixa o que faltar na primeira vez 
 
 ## Como usar
 
+### No dia a dia (sem terminal)
+
 ```powershell
-uv run python -m jarvis --voz        # por voz
-uv run python -m jarvis --texto      # pelo terminal
+uv run python -m jarvis --iniciar-com-windows   # uma vez: abre junto com o Windows
+uv run python -m jarvis --app                    # ou abra agora, sem esperar reiniciar
+```
+
+O Jarvis fica no **ícone da bandeja** (perto do relógio; clique na setinha se estiver escondido)
+e mostra um **HUD** no canto superior direito:
+
+- o anel muda de cor com o estado: azul pronto, verde ouvindo, amarelo pensando, ciano falando,
+  roxo descansando, vermelho escuta desligada ou erro;
+- mostra o que você disse e a resposta (e o tabuleiro no jogo da velha);
+- dá para arrastar; `Ctrl+Alt+H` (ou um clique no ícone da bandeja) mostra e esconde.
+
+Menu da bandeja (botão direito no ícone): pausar/reativar a escuta, não perturbe, mostrar HUD,
+abrir logs, abrir a configuração, iniciar com o Windows (desmarque para desfazer) e sair.
+
+O atalho de inicialização fica em `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\Jarvis.lnk`
+e abre `pythonw -m jarvis --app` (sem janela de console). Para desfazer:
+`uv run python -m jarvis --nao-iniciar-com-windows`, ou desmarque no menu. Só pode haver um
+Jarvis aberto por vez; abrir de novo só mostra um aviso.
+
+### Pelo terminal (para testar e depurar)
+
+```powershell
+uv run python -m jarvis --voz        # por voz, mostrando tudo no terminal
+uv run python -m jarvis --texto      # por texto
 ```
 
 ### Modo voz
@@ -203,6 +229,8 @@ licenciou em plataformas como ElevenLabs ou Fish Audio, ou a voz de alguém que 
 
 | Opção | O que faz |
 |---|---|
+| `--app` | bandeja + HUD, sem terminal (uso do dia a dia) |
+| `--iniciar-com-windows` / `--nao-iniciar-com-windows` | cria ou remove o atalho de inicialização |
 | `--voz` | conversa por voz (wake word e push-to-talk) |
 | `--testar-wake-word` | mostra ao vivo a nota do "Hey Jarvis", para calibrar |
 | `--jogar-dino` | o agente joga o Dino do Chrome (F12 para) |
@@ -328,6 +356,9 @@ uv run ruff format .
 | "Cérebro: nenhum" | coloque uma chave no `.env` ou instale e abra o Ollama |
 | "Estou sem acesso ao meu raciocínio" | veja `logs/jarvis.log`; geralmente é chave errada, limite gratuito ou Ollama fechado |
 | Ollama lento | confira com `ollama ps` se o modelo está na GPU; se estiver em "CPU", atualize o driver da AMD |
+| Não vejo o ícone na bandeja | clique na setinha "^" perto do relógio; dá para arrastar o ícone para fora dela |
+| Abri pelo atalho e nada aconteceu | veja `logs/jarvis.log`; sem microfone o HUD mostra o erro em vermelho |
+| O HUD sumiu | `Ctrl+Alt+H`, ou clique no ícone da bandeja |
 | O atalho não faz nada | veja no log se apareceu "Não consegui registrar": outro programa já usa a combinação; troque em `atalhos`. Se a janela em foco roda como administrador, o Windows não repassa o atalho |
 | "Hey Jarvis" não ativa | rode `--testar-wake-word` e ajuste `wake_word.limiar` |
 | Ele se interrompe sozinho enquanto fala | aumente `barge_in.margem_db` (ex.: 10) ou desligue `barge_in.vad` |

@@ -158,6 +158,8 @@ atalhos:
   falar: ctrl+alt+j
   # Ativo → descansando; descansando ou escuta desligada → ativo.
   ativacao: ctrl+alt+k
+  # Mostra/esconde o HUD (modo --app).
+  hud: ctrl+alt+h
 
 log:
   nivel: INFO

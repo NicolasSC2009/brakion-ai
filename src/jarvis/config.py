@@ -203,6 +203,8 @@ class AtalhosCfg(BaseModel):
     falar: str = "ctrl+alt+j"
     # ATIVO → DORMINDO; DORMINDO/DESLIGADO → ATIVO.
     ativacao: str = "ctrl+alt+k"
+    # Mostra/esconde o HUD.
+    hud: str = "ctrl+alt+h"
 
 
 class LogCfg(BaseModel):

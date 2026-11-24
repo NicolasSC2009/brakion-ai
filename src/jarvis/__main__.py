@@ -27,6 +27,13 @@ def _ler_argumentos(argv: list[str] | None) -> argparse.Namespace:
     modo = parser.add_mutually_exclusive_group()
     modo.add_argument("--texto", action="store_true", help="conversa pelo terminal (padrão)")
     modo.add_argument("--voz", action="store_true", help="conversa por voz (push-to-talk)")
+    modo.add_argument(
+        "--app", action="store_true", help="bandeja + HUD, sem terminal (uso do dia a dia)"
+    )
+    parser.add_argument(
+        "--iniciar-com-windows", action="store_true", help="cria o atalho na pasta Inicializar"
+    )
+    parser.add_argument("--nao-iniciar-com-windows", action="store_true", help="remove esse atalho")
     parser.add_argument(
         "--benchmark", action="store_true", help="mostra o tempo de cada etapa após cada resposta"
     )
@@ -213,6 +220,19 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.jogar_dino:
         return jogar_dino(args.debug_agente)
+    if args.iniciar_com_windows or args.nao_iniciar_com_windows:
+        from jarvis.core import autostart
+
+        if args.iniciar_com_windows:
+            print(f"Atalho criado: {autostart.ativar()}")
+        else:
+            removido = autostart.desativar()
+            print("Atalho removido." if removido else "Não havia atalho.")
+        return 0
+    if args.app:
+        from jarvis.ui.app import executar_app
+
+        return executar_app(cfg)
     if args.testar_wake_word:
         from jarvis.core.voice_loop import testar_wake_word
 

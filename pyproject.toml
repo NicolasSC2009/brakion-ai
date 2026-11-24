@@ -22,6 +22,7 @@ dependencies = [
     "pycaw>=20260927",
     "pydantic>=2.8",
     "pydantic-settings>=2.4",
+    "pyside6-essentials>=6.12.0",
     "pyyaml>=6.0",
     "rapidfuzz>=3.14.6",
     "scipy>=1.17.1",
