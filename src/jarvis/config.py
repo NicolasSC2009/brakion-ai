@@ -129,7 +129,30 @@ class WebCfg(BaseModel):
     )
 
 
+class ModeloCodigoCfg(BaseModel):
+    # Nome de um provedor de `llm.provedores` (usa a base_url e a chave dele).
+    provedor: str
+    modelo: str
+    esforco_raciocinio: str | None = None
+
+
+def _cerebro_padrao() -> list[ModeloCodigoCfg]:
+    # Medido em nov/2026 escrevendo um módulo TypeScript + testes: o Qwen 3.8 do
+    # Groq acertou tudo em 3,7 s. No Groq o limite por minuto é POR MODELO, então
+    # programar não gasta a cota da conversa (gpt-oss).
+    return [
+        ModeloCodigoCfg(provedor="groq", modelo="qwen/qwen3.8-27b"),
+        ModeloCodigoCfg(provedor="groq", modelo="openai/gpt-oss-120b", esforco_raciocinio="medium"),
+        ModeloCodigoCfg(provedor="gemini", modelo="gemini-3.8-flash", esforco_raciocinio="low"),
+    ]
+
+
 class ProgramacaoCfg(BaseModel):
+    # Modelos que escrevem, revisam e corrigem código, em ordem de tentativa.
+    cerebro: list[ModeloCodigoCfg] = Field(default_factory=_cerebro_padrao)
+    # Teto do contexto do projeto mandado junto (estrutura, dependências, arquivos).
+    max_contexto_chars: int = Field(default=12000, ge=1000, le=200000)
+    timeout_codigo_s: int = Field(default=120, ge=10, le=600)
     # Onde procurar projetos (pastas com .git, package.json, pyproject.toml...).
     pastas_projetos: list[str] = Field(
         default_factory=lambda: [

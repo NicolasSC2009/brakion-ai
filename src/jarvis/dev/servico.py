@@ -47,6 +47,15 @@ class ServicoDev:
         self._lido_em = 0.0
         self._trava = threading.Lock()
         self.atual: Projeto | None = None
+        self._programador = None
+
+    def programador(self, cfg):
+        """O Programador (modelos de código), criado só na primeira vez que é usado."""
+        if self._programador is None:
+            from jarvis.dev.programador import criar_programador
+
+            self._programador = criar_programador(cfg)
+        return self._programador
 
     @property
     def rascunhos(self) -> Path:
@@ -89,8 +98,8 @@ class ServicoDev:
         return None
 
 
-def abrir_no_editor(caminho: Path) -> None:
-    """Abre pasta ou arquivo no VS Code.
+def abrir_no_editor(*caminhos: Path, diff: bool = False) -> None:
+    """Abre pastas ou arquivos no VS Code (`diff=True`: compara dois arquivos lado a lado).
 
     Chama o Code.exe direto (e não o `code.cmd`) para o caminho nunca passar pelo
     cmd.exe, que interpretaria caracteres como & e %.
@@ -101,7 +110,9 @@ def abrir_no_editor(caminho: Path) -> None:
     executavel = Path(code).resolve().parent.parent / "Code.exe"
     if not executavel.exists():
         raise FileNotFoundError("Code.exe não encontrado")
-    subprocess.Popen([str(executavel), str(caminho)], creationflags=_DESANEXADO, close_fds=True)
+    argumentos = ["--diff"] if diff else []
+    argumentos += [str(c) for c in caminhos]
+    subprocess.Popen([str(executavel), *argumentos], creationflags=_DESANEXADO, close_fds=True)
 
 
 def abrir_no_explorer(caminho: Path) -> None:

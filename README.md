@@ -60,13 +60,39 @@ código que escreveu nem um comando livre. Só chama programas de uma lista fech
 | "Atualiza o projeto" | git pull só sem merge, com confirmação |
 | "Roda os testes do backend" / "roda o lint" / "faz o build" | roda a tarefa do próprio projeto e diz se passou ou o primeiro erro |
 | "Sobe o servidor do frontend" | abre um terminal visível rodando `npm run dev`; você fecha com Ctrl+C |
-| "Escreve um script em Python que..." | cria o arquivo nos rascunhos (`Documentos/Jarvis/rascunhos`) e abre no VS Code |
-| "Cria no projeto loja o arquivo src/utils/datas.ts com..." | cria dentro do projeto, **sem sobrescrever** nada |
+| "Escreve um script em Python que..." | o modo programador escreve nos rascunhos (`Documentos/Jarvis/rascunhos`) e abre no VS Code |
+| "Cria no projeto loja um módulo de cupom, com testes" | escreve dentro do projeto, no estilo dele, **sem sobrescrever** nada |
+| "Revisa o arquivo carrinho.py" | revisão completa em `rascunhos/revisoes`; ele fala os pontos principais |
+| "O carrinho.py quebra quando..., corrige" | versão corrigida em `rascunhos/correcoes` e o VS Code abre a comparação com o original; **o original não muda** |
 | "Explica o arquivo server.ts do backend" | lê o arquivo e explica |
 | "Explica o erro que eu copiei" | lê a área de transferência (com confirmação) e explica |
 | "Qual é o erro na minha tela?" | manda um print para a visão (com confirmação) e explica |
 
 - **Projeto atual**: sem nome, vale o último que você citou ou a pasta aberta no VS Code.
+
+#### Modo programador
+
+Quem escreve, revisa e corrige código não é o modelo da conversa: é um "programador" com
+modelos fortes em código (`programacao.cerebro`: Qwen 3.8 27B no Groq, depois gpt-oss-120b
+e Gemini Flash de reserva). Medido em nov/2026, o Qwen escreveu um módulo TypeScript com 17
+testes, correto, em 3,7 s. No Groq o limite por minuto é **por modelo**, então programar não
+gasta a cota da conversa.
+
+O conhecimento está nesses modelos; o que o Jarvis acrescenta é **como** eles trabalham:
+
+- **Regras de engenheiro sênior** no prompt: seguir o estilo e as bibliotecas do projeto;
+  arquivos completos (sem TODO); casos de borda e erros tratados; nada de segredo no código;
+  SQL com parâmetros; tipos; testes no framework que o projeto já usa. Para correções:
+  atacar a causa sem esconder o sintoma e não criar bug novo.
+- **Contexto do projeto**: lista de arquivos, dependências e scripts (`package.json`,
+  `pyproject.toml`, `tsconfig.json`) e os arquivos relacionados ao pedido (os citados e os
+  vizinhos, para copiar o estilo). O teto é `programacao.max_contexto_chars` (12 mil). Pastas pesadas
+  e arquivos de segredo nunca vão.
+- **Formato fixo** de resposta (resumo falado + arquivos), lido de volta pelo Jarvis, que grava
+  com as mesmas regras de caminho e extensão e **nunca executa** o que foi escrito.
+
+Limite honesto: são modelos grátis. Para tarefas grandes (um sistema inteiro, muitos arquivos)
+eles erram mais. Peça em partes e revise sempre a comparação antes de aplicar.
 - **Tarefas** são só as que o projeto declara: scripts do `package.json`, `pytest` e `ruff`
   (pelo `uv run` quando há `uv.lock`). Servidores (`dev`, `start`, `watch`, `studio`) abrem num
   terminal próprio. Scripts com cara de perigo (deploy, publish, migrate, seed, `db:*`, limpar,

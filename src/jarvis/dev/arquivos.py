@@ -82,7 +82,7 @@ def criar_arquivo(alvo: Path, conteudo: str) -> None:
         arquivo.write(conteudo if conteudo.endswith("\n") else conteudo + "\n")
 
 
-def ler_arquivo(base: Path, relativo: str) -> tuple[Path, str, bool]:
+def ler_arquivo(base: Path, relativo: str, limite: int = MAX_LEITURA) -> tuple[Path, str, bool]:
     """(caminho, texto, cortado?) de um arquivo do projeto."""
     rel = validar_relativo(relativo)
     if parece_segredo(rel.as_posix()):
@@ -90,11 +90,11 @@ def ler_arquivo(base: Path, relativo: str) -> tuple[Path, str, bool]:
     alvo = _dentro(base, rel)
     if not alvo.is_file():
         raise FileNotFoundError(rel.as_posix())
-    bruto = alvo.read_bytes()[: MAX_LEITURA * 4]
+    bruto = alvo.read_bytes()[: limite * 4]
     if b"\x00" in bruto[:4096]:
         raise CaminhoRecusado("não é um arquivo de texto")
     texto = bruto.decode("utf-8", errors="replace").replace("\r\n", "\n")
-    return alvo, texto[:MAX_LEITURA], len(texto) > MAX_LEITURA
+    return alvo, texto[:limite], len(texto) > limite
 
 
 def procurar_arquivo(base: Path, nome: str, limite: int = 2000) -> list[str]:

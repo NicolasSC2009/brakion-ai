@@ -486,35 +486,6 @@ async def test_lista_fechada_do_config_vale_para_as_skills(montar) -> None:
     assert not r.ok and "não está na lista permitida" in r.mensagem
 
 
-async def test_cria_codigo_sem_rodar(montar, abertos, tmp_path) -> None:
-    ctx, _, repo = montar()
-    codigo = "def soma(a, b):\n    return a + b\n"
-    r = await REGISTRO.executar(
-        "criar_arquivo_codigo", {"caminho": "soma.py", "conteudo": codigo}, ctx
-    )
-    rascunho = tmp_path / "rascunhos" / "soma.py"
-    assert r.ok and "na pasta de rascunhos e abri no VS Code. Não rodei nada" in r.mensagem
-    assert rascunho.read_text(encoding="utf-8") == codigo
-    assert abertos == [("vscode", rascunho)]
-
-    r = await REGISTRO.executar(
-        "criar_arquivo_codigo",
-        {"caminho": "src/utils/datas.ts", "conteudo": "export {}", "projeto": "loja"},
-        ctx,
-    )
-    assert r.ok and (repo / "src" / "utils" / "datas.ts").exists()
-
-    r = await REGISTRO.executar(
-        "criar_arquivo_codigo", {"caminho": "app.py", "conteudo": "x", "projeto": "loja"}, ctx
-    )
-    assert not r.ok and "não sobrescrevo" in r.mensagem
-    assert (repo / "app.py").read_text(encoding="utf-8") == "print('v1')\n"
-
-    for ruim in ("../fora.py", "instalar.bat"):
-        r = await REGISTRO.executar("criar_arquivo_codigo", {"caminho": ruim, "conteudo": "x"}, ctx)
-        assert not r.ok and "Não criei" in r.mensagem
-
-
 async def test_le_e_abre_arquivo_do_projeto(montar, abertos) -> None:
     ctx, _, repo = montar()
     _criar(repo / "src" / "servidor.ts", "app.listen(3000)\n")
@@ -596,7 +567,7 @@ def test_favorito_continua_atalho(cfg) -> None:
 )
 def test_roteador_oferece_programacao(frase: str) -> None:
     skills, _ = roteador.selecionar(frase, REGISTRO.listar())
-    assert {"criar_arquivo_codigo", "rodar_tarefa", "fazer_commit"} <= {s.nome for s in skills}
+    assert {"escrever_codigo", "rodar_tarefa", "fazer_commit"} <= {s.nome for s in skills}
 
 
 def test_prompt_orienta_programacao_so_quando_precisa(cfg, agora_fixo) -> None:

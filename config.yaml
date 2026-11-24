@@ -74,6 +74,14 @@ clima:
   longitude: -49.3089
 
 programacao:
+  # Modo programador: modelos que escrevem, revisam e corrigem código, em ordem.
+  # (o provedor empresta a base_url e a chave de llm.provedores)
+  cerebro:
+    - {provedor: groq, modelo: qwen/qwen3.8-27b}
+    - {provedor: groq, modelo: openai/gpt-oss-120b, esforco_raciocinio: medium}
+    - {provedor: gemini, modelo: gemini-3.8-flash, esforco_raciocinio: low}
+  # Teto do contexto do projeto mandado junto (estrutura, dependências, arquivos parecidos).
+  max_contexto_chars: 12000
   # Onde procurar projetos (pastas com .git, package.json, pyproject.toml...).
   pastas_projetos: [~/Desktop, ~/Documents, ~/Documents/GitHub, ~/source/repos, ~/projetos]
   profundidade: 3

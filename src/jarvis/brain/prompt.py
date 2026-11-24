@@ -80,11 +80,14 @@ _ORIENTACOES: list[tuple[set[str], str]] = [
         "nunca invente placares, datas ou nomes.",
     ),
     (
-        {"criar_arquivo_codigo", "rodar_tarefa", "fazer_commit", "status_git"},
+        {"escrever_codigo", "rodar_tarefa", "fazer_commit", "status_git"},
         "- Programação: você nunca roda código nem comandos livres; só usa estas ferramentas. "
-        "Para escrever código, gere o arquivo completo e funcional e use criar_arquivo_codigo "
-        "(sem projeto, vai para os rascunhos); o usuário é quem roda. Nunca leia código em voz "
-        "alta: diga em uma frase o que o arquivo faz. Sem projeto citado, as ferramentas usam o "
+        "Não escreva código você mesmo: um especialista escreve. Use escrever_codigo com o "
+        "pedido completo do usuário (sem projeto, vai para os rascunhos); revisar_codigo para "
+        "revisar um arquivo; propor_correcao para corrigir um arquivo com erro, colocando a "
+        "mensagem de erro em problema (se o erro foi copiado, leia antes com "
+        "ler_area_transferencia). O usuário é quem roda o código. Nunca leia código em voz alta: "
+        "fale o resumo que vier no resultado, em uma ou duas frases. Sem projeto citado, as ferramentas usam o "
         "projeto atual. Para testes, build ou servidor use rodar_tarefa (listar_tarefas mostra "
         "os nomes). Ao relatar uma tarefa, diga só se passou ou o primeiro erro e a causa. Para "
         "commitar sem mensagem ditada, não pergunte a mensagem: chame mudancas_git e escreva você "

@@ -15,12 +15,15 @@ import asyncio
 import inspect
 import logging
 import re
+from pathlib import Path
 from typing import Annotated, Literal
 
 from pydantic import Field
 
 from jarvis import winapi
+from jarvis.brain.llm import LLMErro
 from jarvis.dev import arquivos, git
+from jarvis.dev.contexto import montar_contexto
 from jarvis.dev.executor import (
     ProgramaAusente,
     ProgramaNaoPermitido,
@@ -29,6 +32,7 @@ from jarvis.dev.executor import (
     resumir_saida,
     rodar,
 )
+from jarvis.dev.programador import Resposta
 from jarvis.dev.projetos import Projeto
 from jarvis.dev.servico import abrir_no_editor, abrir_no_explorer, abrir_terminal
 from jarvis.dev.tarefas import descrever_tarefas, detectar_tarefas, escolher_tarefa
@@ -344,48 +348,102 @@ async def rodar_tarefa(
 # --------------------------------------------------------------- código
 
 
-@skill("criar_arquivo_codigo")
+def _programador(ctx: SkillContext):
+    if ctx.dev is None:
+        raise _SemProjeto(SkillResult(False, "A parte de programação não está disponível."))
+    return ctx.dev.programador(ctx.config)
+
+
+async def _consultar(chamada) -> Resposta | SkillResult:
+    try:
+        return await chamada
+    except LLMErro:
+        log.warning("Programador indisponível", exc_info=True)
+        return SkillResult(False, "Os modelos de programação não responderam agora. Tente de novo.")
+
+
+def _gravar(base: Path, arquivos_gerados, extensoes, numerar: bool):
+    """Grava os arquivos gerados; devolve (gravados, recusados)."""
+    gravados: list[Path] = []
+    recusados: list[str] = []
+    for caminho, conteudo in arquivos_gerados:
+        try:
+            alvo = arquivos.caminho_para_criar(base, caminho, extensoes, numerar)
+            arquivos.criar_arquivo(alvo, conteudo)
+            gravados.append(alvo)
+        except (ValueError, FileExistsError, OSError) as erro:
+            log.info("Arquivo gerado recusado (%s): %s", caminho, erro)
+            recusados.append(caminho)
+    return gravados, recusados
+
+
+def _abrir(*caminhos: Path, diff: bool = False) -> str:
+    try:
+        abrir_no_editor(*caminhos, diff=diff)
+    except FileNotFoundError:
+        return ""
+    return " e abri no VS Code"
+
+
+@skill("escrever_codigo")
 @_protegido
-def criar_arquivo_codigo(
+async def escrever_codigo(
     ctx: SkillContext,
-    caminho: CaminhoArquivo,
-    conteudo: Annotated[str, Field(description="O código completo do arquivo.", max_length=60000)],
+    pedido: Annotated[
+        str,
+        Field(
+            description="O que o código deve fazer, com todos os detalhes que o usuário deu.",
+            min_length=5,
+            max_length=2000,
+        ),
+    ],
+    caminho: Annotated[
+        str | None,
+        Field(description="Caminho relativo do arquivo, se o usuário disse.", max_length=200),
+    ] = None,
     projeto: Annotated[
         str | None,
-        Field(
-            description="Projeto onde criar. Omita para criar na pasta de rascunhos.", max_length=80
-        ),
+        Field(description="Projeto onde criar. Omita para a pasta de rascunhos.", max_length=80),
     ] = None,
+    com_testes: Annotated[bool, Field(description="Gerar também os testes.")] = False,
 ) -> SkillResult:
-    """Escreve um arquivo de código novo e abre no VS Code. Não roda e nunca sobrescreve."""
+    """Um especialista escreve o código (no estilo do projeto) em arquivos novos e abre no VS Code.
+
+    Não roda nada e nunca sobrescreve. Passe o pedido completo; não escreva o código você.
+    """
     cfg = ctx.config.programacao
+    contexto = ""
     if projeto:
-        base = _projeto(ctx, projeto).caminho
-    elif ctx.dev is not None:
-        base = ctx.dev.rascunhos
-    else:
-        return SkillResult(False, "A parte de programação não está disponível.")
-    try:
-        alvo = arquivos.caminho_para_criar(
-            base, caminho, cfg.extensoes_codigo, sobrescrever_com_numero=not projeto
+        alvo = _projeto(ctx, projeto)
+        base = alvo.caminho
+        contexto = await asyncio.to_thread(
+            montar_contexto, base, alvo.rotulo, caminho, pedido, cfg.max_contexto_chars
         )
-        arquivos.criar_arquivo(alvo, conteudo)
-    except FileExistsError:
-        return SkillResult(False, f"Já existe {caminho} nesse projeto; não sobrescrevo arquivos.")
-    except ValueError as erro:
-        return SkillResult(False, f"Não criei o arquivo: {erro}.")
-    relativo = alvo.relative_to(base.resolve()).as_posix()
-    onde = f"no projeto {projeto}" if projeto else "na pasta de rascunhos"
-    try:
-        abrir_no_editor(alvo)
-        aberto = " e abri no VS Code"
-    except FileNotFoundError:
-        aberto = ""
-    return SkillResult(
-        True,
-        f"Criei {relativo} {onde}{aberto}. Não rodei nada.",
-        {"arquivo": str(alvo), "linhas": conteudo.count("\n") + 1},
+    else:
+        base = ctx.dev.rascunhos if ctx.dev else None
+        if base is None:
+            return SkillResult(False, "A parte de programação não está disponível.")
+    resposta = await _consultar(_programador(ctx).escrever(pedido, contexto, caminho, com_testes))
+    if isinstance(resposta, SkillResult):
+        return resposta
+    if not resposta.arquivos:
+        return SkillResult(False, "O modelo não devolveu nenhum arquivo. Tente pedir de novo.")
+    gravados, recusados = await asyncio.to_thread(
+        _gravar, base, resposta.arquivos, cfg.extensoes_codigo, not projeto
     )
+    if not gravados:
+        return SkillResult(
+            False,
+            f"Não gravei nada: os arquivos {', '.join(recusados)} já existem ou têm nome inválido.",
+        )
+    raiz = base.resolve()
+    nomes = [g.relative_to(raiz).as_posix() for g in gravados]
+    onde = f"no projeto {projeto}" if projeto else "na pasta de rascunhos"
+    aberto = _abrir(*gravados)
+    mensagem = f"Criei {', '.join(nomes)} {onde}{aberto}. Não rodei nada."
+    if recusados:
+        mensagem += f" Não sobrescrevi {', '.join(recusados)}."
+    return SkillResult(True, mensagem, {"resumo": resposta.resumo, "arquivos": nomes})
 
 
 def _arquivo_do_projeto(ctx: SkillContext, caminho: str, projeto: str | None):
@@ -446,6 +504,129 @@ def abrir_arquivo_projeto(
     except FileNotFoundError:
         return SkillResult(False, "Não encontrei o VS Code instalado.")
     return SkillResult(True, f"{texto} aberto no VS Code")
+
+
+def _ler_para_analise(ctx: SkillContext, caminho: str, projeto: str | None):
+    """(projeto, caminho relativo, arquivo, conteúdo) ou SkillResult com o problema."""
+    alvo, texto, problema = _arquivo_do_projeto(ctx, caminho, projeto)
+    if problema:
+        return problema
+    try:
+        arquivo, conteudo, cortado = arquivos.ler_arquivo(alvo.caminho, texto, 16000)
+    except FileNotFoundError:
+        return SkillResult(False, f"Não achei {caminho} no {alvo.rotulo}.")
+    except ValueError as erro:
+        return SkillResult(False, f"Não li o arquivo: {erro}.")
+    if cortado:
+        return SkillResult(False, f"{texto} é grande demais para analisar de uma vez.")
+    return alvo, texto, arquivo, conteudo
+
+
+@skill("revisar_codigo")
+@_protegido
+async def revisar_codigo(
+    ctx: SkillContext,
+    caminho: CaminhoArquivo,
+    projeto: NomeProjeto = None,
+    foco: Annotated[
+        str | None,
+        Field(description="O que olhar com mais atenção (ex.: segurança).", max_length=200),
+    ] = None,
+) -> SkillResult:
+    """Um especialista revisa um arquivo do projeto (bugs, segurança, desempenho, clareza).
+
+    A revisão completa vai para um arquivo nos rascunhos; você fala só o resumo.
+    """
+    lido = _ler_para_analise(ctx, caminho, projeto)
+    if isinstance(lido, SkillResult):
+        return lido
+    alvo, relativo, _, conteudo = lido
+    cfg = ctx.config.programacao
+    contexto = await asyncio.to_thread(
+        montar_contexto,
+        alvo.caminho,
+        alvo.rotulo,
+        relativo,
+        foco or "",
+        cfg.max_contexto_chars // 2,
+        False,
+    )
+    resposta = await _consultar(_programador(ctx).revisar(relativo, conteudo, foco, contexto))
+    if isinstance(resposta, SkillResult):
+        return resposta
+    texto = resposta.arquivos[0][1] if resposta.arquivos else ""
+    if not texto.strip() and not resposta.resumo:
+        return SkillResult(False, "O modelo não devolveu a revisão. Tente de novo.")
+    nome = f"revisoes/revisao-{Path(relativo).stem}.md"
+    gravados, _ = await asyncio.to_thread(
+        _gravar,
+        ctx.dev.rascunhos,
+        [(nome, f"# Revisão de {relativo} ({alvo.rotulo})\n\n{texto}")],
+        cfg.extensoes_codigo,
+        True,
+    )
+    aberto = _abrir(*gravados) if gravados else ""
+    return SkillResult(
+        True,
+        f"Revisão de {relativo} salva nos rascunhos{aberto}.",
+        {"resumo": resposta.resumo},
+    )
+
+
+@skill("propor_correcao")
+@_protegido
+async def propor_correcao(
+    ctx: SkillContext,
+    caminho: CaminhoArquivo,
+    problema: Annotated[
+        str,
+        Field(
+            description="O erro ou o que está errado (cole a mensagem de erro, se houver).",
+            min_length=3,
+            max_length=4000,
+        ),
+    ],
+    projeto: NomeProjeto = None,
+) -> SkillResult:
+    """Um especialista corrige um arquivo: a versão corrigida vai para os rascunhos e o VS Code
+    abre a comparação com o original. O original NÃO é alterado; o usuário aplica o que quiser.
+    """
+    lido = _ler_para_analise(ctx, caminho, projeto)
+    if isinstance(lido, SkillResult):
+        return lido
+    alvo, relativo, arquivo, conteudo = lido
+    cfg = ctx.config.programacao
+    contexto = await asyncio.to_thread(
+        montar_contexto,
+        alvo.caminho,
+        alvo.rotulo,
+        relativo,
+        problema,
+        cfg.max_contexto_chars // 2,
+        False,
+    )
+    resposta = await _consultar(_programador(ctx).corrigir(relativo, conteudo, problema, contexto))
+    if isinstance(resposta, SkillResult):
+        return resposta
+    if not resposta.arquivos:
+        return SkillResult(False, "O modelo não devolveu a correção. Tente de novo.")
+    novo = resposta.arquivos[0][1]
+    if novo.replace("\r\n", "\n").strip() == conteudo.strip():
+        return SkillResult(True, "O modelo não mudou nada no arquivo.", {"resumo": resposta.resumo})
+    caminho_novo = f"correcoes/{Path(relativo).stem}.corrigido{Path(relativo).suffix}"
+    gravados, _ = await asyncio.to_thread(
+        _gravar, ctx.dev.rascunhos, [(caminho_novo, novo)], cfg.extensoes_codigo, True
+    )
+    if not gravados:
+        return SkillResult(False, "Não consegui gravar a versão corrigida.")
+    aberto = _abrir(arquivo, gravados[0], diff=True)
+    comparacao = " e abri a comparação com o original no VS Code" if aberto else ""
+    return SkillResult(
+        True,
+        f"Versão corrigida de {relativo} salva nos rascunhos{comparacao}. "
+        "Não mexi no original: você aplica o que quiser.",
+        {"resumo": resposta.resumo},
+    )
 
 
 @skill(
