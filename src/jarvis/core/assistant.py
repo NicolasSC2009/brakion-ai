@@ -18,6 +18,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from datetime import datetime
 from typing import Any
 
+from jarvis.agentes.controlador import ControladorAgente
 from jarvis.brain import roteador
 from jarvis.brain.llm import ChamadasFerramenta, LLMComFallback, LLMErro, TextoParcial
 from jarvis.brain.memory import MemoriaCurta
@@ -53,6 +54,7 @@ class Assistente:
         servicos = dict(servicos or {})
         # Os jogos não dependem de nada externo: o assistente sempre tem um gerenciador.
         servicos.setdefault("jogos", GerenciadorJogos())
+        servicos.setdefault("agente", ControladorAgente())
         self.ctx = SkillContext(config=cfg, confirmar=confirmar, agora=agora, **servicos)
         self.jogos: GerenciadorJogos = self.ctx.jogos
         self.ultimo_cronometro: Cronometro | None = None
@@ -77,8 +79,12 @@ class Assistente:
         try:
             especial = detectar_comando_especial(texto, self.cfg.assistente.nome)
             if especial == "parar":
-                # "Pare", "cancela": não responde nada (a fala já foi cortada na voz).
+                # "Pare", "cancela": não responde nada (a fala já foi cortada na voz)
+                # e, se o agente estiver jogando sozinho, ele para também.
                 crono.marcar("especial")
+                if self.ctx.agente is not None and self.ctx.agente.parar():
+                    self.ultima_resposta = f"Parei de jogar, {trat}."
+                    yield self.ultima_resposta
                 return
             if especial == "repetir":
                 crono.marcar("especial")

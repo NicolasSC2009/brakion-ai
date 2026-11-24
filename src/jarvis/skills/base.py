@@ -59,6 +59,7 @@ class SkillContext:
     apps: Any = None  # jarvis.skills.apps.IndiceApps
     controle: Controle | None = None
     jogos: Any = None  # jarvis.jogos.sessao.GerenciadorJogos
+    agente: Any = None  # jarvis.agentes.controlador.ControladorAgente
 
 
 @dataclass

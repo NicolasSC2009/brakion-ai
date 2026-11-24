@@ -102,6 +102,7 @@ _PALAVRAS: dict[str, tuple[str, ...]] = {
         "cancel",
     ),
     "info": ("hora", "data", "dia ", "semana"),
+    "agente_jogos": ("sozinho", "dino", "dinossauro", "pra mim", "para mim", "joga", "jogar"),
     "jogos": (
         "jog",
         "brinc",

@@ -25,6 +25,7 @@ _GRUPOS = {
     "tela": "capturar e descrever a tela",
     "sistema": "bloquear, suspender, reiniciar ou desligar o computador",
     "jogos": "jogar adivinhação, quiz, forca, jogo da velha e pedra, papel e tesoura",
+    "agente_jogos": "jogar sozinho o Dino do Chrome",
 }
 
 

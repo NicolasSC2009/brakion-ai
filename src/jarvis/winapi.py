@@ -106,6 +106,125 @@ def tecla_de_midia(vk: int) -> None:
     _enviar([_tecla(vk), _tecla(vk, flags=KEYEVENTF_KEYUP)])
 
 
+# ---------- usados pelo agente de jogos (F6) ----------
+
+VK_SPACE = 0x20
+VK_UP = 0x26
+VK_DOWN = 0x28
+VK_F12 = 0x7B
+KEYEVENTF_EXTENDEDKEY = 0x0001
+_TECLAS_ESTENDIDAS = {VK_UP, VK_DOWN}
+
+
+def tecla_baixo(vk: int) -> None:
+    flags = KEYEVENTF_EXTENDEDKEY if vk in _TECLAS_ESTENDIDAS else 0
+    _enviar([_tecla(vk, flags=flags)])
+
+
+def tecla_cima(vk: int) -> None:
+    flags = KEYEVENTF_EXTENDEDKEY if vk in _TECLAS_ESTENDIDAS else 0
+    _enviar([_tecla(vk, flags=flags | KEYEVENTF_KEYUP)])
+
+
+def tecla_esta_pressionada(vk: int) -> bool:
+    """Estado físico da tecla agora (funciona com qualquer janela em foco, sem hook)."""
+    return bool(ctypes.windll.user32.GetAsyncKeyState(vk) & 0x8000)
+
+
+def posicao_cursor() -> tuple[int, int]:
+    ponto = wintypes.POINT()
+    ctypes.windll.user32.GetCursorPos(ctypes.byref(ponto))
+    return ponto.x, ponto.y
+
+
+MOUSEEVENTF_LEFTDOWN = 0x0002
+MOUSEEVENTF_LEFTUP = 0x0004
+INPUT_MOUSE = 0
+
+
+def clicar(x: int, y: int) -> None:
+    """Clique esquerdo na posição da tela; o cursor volta para onde estava."""
+    user32 = ctypes.windll.user32
+    antes = posicao_cursor()
+    user32.SetCursorPos(x, y)
+    eventos = []
+    for flag in (MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP):
+        entrada = _INPUT(type=INPUT_MOUSE)
+        entrada.u.mi = _MOUSEINPUT(dx=0, dy=0, mouseData=0, dwFlags=flag, time=0, dwExtraInfo=None)
+        eventos.append(entrada)
+    _enviar(eventos)
+    user32.SetCursorPos(*antes)
+
+
+def titulos_de_janelas() -> list[str]:
+    """Títulos das janelas visíveis (para depuração)."""
+    user32 = ctypes.windll.user32
+    titulos: list[str] = []
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def ao_enumerar(hwnd: int, _lparam: int) -> bool:
+        if user32.IsWindowVisible(hwnd):
+            tamanho = user32.GetWindowTextLengthW(hwnd)
+            if tamanho:
+                buffer = ctypes.create_unicode_buffer(tamanho + 1)
+                user32.GetWindowTextW(hwnd, buffer, tamanho + 1)
+                titulos.append(buffer.value)
+        return True
+
+    user32.EnumWindows(ao_enumerar, 0)
+    return titulos
+
+
+def retangulo_janela(trecho_titulo: str) -> tuple[int, int, int, int] | None:
+    """(esquerda, topo, direita, base) da janela cujo título contém o trecho."""
+    hwnd = _achar_janela(trecho_titulo)
+    if hwnd is None:
+        return None
+    rect = wintypes.RECT()
+    ctypes.windll.user32.GetWindowRect(hwnd, ctypes.byref(rect))
+    return rect.left, rect.top, rect.right, rect.bottom
+
+
+def _achar_janela(trecho_titulo: str) -> int | None:
+    user32 = ctypes.windll.user32
+    encontrada: list[int] = []
+    alvo = trecho_titulo.casefold()
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def ao_enumerar(hwnd: int, _lparam: int) -> bool:
+        if not user32.IsWindowVisible(hwnd):
+            return True
+        tamanho = user32.GetWindowTextLengthW(hwnd)
+        buffer = ctypes.create_unicode_buffer(tamanho + 1)
+        user32.GetWindowTextW(hwnd, buffer, tamanho + 1)
+        if alvo in buffer.value.casefold():
+            encontrada.append(hwnd)
+            return False
+        return True
+
+    user32.EnumWindows(ao_enumerar, 0)
+    return encontrada[0] if encontrada else None
+
+
+def focar_janela(trecho_titulo: str) -> bool:
+    """Traz para a frente a primeira janela visível cujo título contém o trecho."""
+    user32 = ctypes.windll.user32
+    hwnd = _achar_janela(trecho_titulo)
+    if hwnd is None:
+        return False
+    if user32.GetForegroundWindow() == hwnd:
+        return True
+    user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+    # O Windows só deixa trocar o foco se o processo "acabou de receber uma tecla";
+    # um Alt solto destrava essa proteção contra roubo de foco. Só quando a janela
+    # NÃO está na frente: com ela em foco, o Alt abriria o menu do Chrome.
+    _enviar([_tecla(0x12), _tecla(0x12, flags=KEYEVENTF_KEYUP)])
+    ok = bool(user32.SetForegroundWindow(hwnd))
+    # O Alt pode ter ativado a barra de menu; um Esc desfaz sem efeito colateral.
+    _enviar([_tecla(0x1B), _tecla(0x1B, flags=KEYEVENTF_KEYUP)])
+    return ok
+
+
 def bloquear_tela() -> None:
     if not ctypes.windll.user32.LockWorkStation():
         raise OSError("LockWorkStation falhou")

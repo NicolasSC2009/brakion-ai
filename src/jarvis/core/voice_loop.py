@@ -26,6 +26,7 @@ from typing import Any
 import numpy as np
 
 from jarvis import winapi
+from jarvis.agentes.controlador import frase_de_fim
 from jarvis.audio.bargein import PortaoEco
 from jarvis.audio.capture import Bloco, Microfone, MicrofoneIndisponivel
 from jarvis.audio.devices import DispositivoNaoEncontrado, resolver_dispositivo
@@ -527,6 +528,14 @@ class SessaoVoz:
             atalhos.registrar(self.cfg.atalhos.ativacao, self.ao_apertar_ativacao)
             atalhos.iniciar()
             self._iniciar_escuta()
+            loop = asyncio.get_running_loop()
+
+            def agente_terminou(jogo, resultado, erro) -> None:
+                # Roda na thread do agente: a fala é agendada no loop da voz.
+                frase = frase_de_fim(jogo, resultado, erro, self.trat)
+                loop.call_soon_threadsafe(self._em_segundo_plano, self.falar_simples(frase))
+
+            self.assistente.ctx.agente.ao_terminar = agente_terminou
             if self.servicos is not None:
                 self._em_segundo_plano(self.servicos.agendador.executar())
 
@@ -551,6 +560,7 @@ class SessaoVoz:
                     with contextlib.suppress(Exception):
                         await self.falar_simples(f"Desculpe, {self.trat}, algo deu errado.")
         finally:
+            self.assistente.ctx.agente.parar("Jarvis encerrado")
             atalhos.remover_todos()
             self.falador.interromper()
             self._parar_escuta()

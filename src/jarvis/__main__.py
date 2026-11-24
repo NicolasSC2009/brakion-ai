@@ -46,6 +46,14 @@ def _ler_argumentos(argv: list[str] | None) -> argparse.Namespace:
         help="baixa o modelo do Whisper e a voz offline do Piper e sai",
     )
     parser.add_argument(
+        "--jogar-dino",
+        action="store_true",
+        help="o agente joga o Dino do Chrome (offline); F12 para",
+    )
+    parser.add_argument(
+        "--debug-agente", action="store_true", help="mostra a janela com a visão do agente"
+    )
+    parser.add_argument(
         "--testar-wake-word",
         action="store_true",
         help="mostra ao vivo a nota do 'Hey Jarvis' para calibrar o limiar",
@@ -66,6 +74,26 @@ def baixar_modelos(cfg: Config) -> None:
     print(f"Wake word '{cfg.wake_word.modelo}'...")
     garantir_modelos(PASTA_MODELOS / "openwakeword", cfg.wake_word.modelo)
     print(f"Pronto. Modelos em {PASTA_MODELOS}")
+
+
+def jogar_dino(debug: bool) -> int:
+    """Roda o agente do Dino direto do terminal (você mesmo pediu, então sem confirmação)."""
+    import time
+
+    from jarvis.agentes.dino import AgenteDino
+
+    print("O agente vai assumir o teclado na janela do Chrome com o Dino (chrome://dino).")
+    print("Para parar a qualquer momento: F12, ou mouse no canto superior esquerdo da tela.")
+    for i in (3, 2, 1):
+        print(f"  começando em {i}...")
+        time.sleep(1)
+    try:
+        resultado = AgenteDino(debug=debug).executar()
+    except RuntimeError as erro:
+        print(f"Não consegui jogar: {erro}")
+        return 1
+    print(f"Fim: {resultado.motivo} depois de {resultado.segundos:.0f} s.")
+    return 0
 
 
 async def modo_voz(cfg: Config, benchmark: bool) -> None:
@@ -112,6 +140,15 @@ async def modo_texto(cfg: Config, benchmark: bool) -> None:
         cfg, llm, confirmar=confirmar_por_texto, servicos=servicos.para_skills(controle)
     )
     agendador = asyncio.create_task(servicos.agendador.executar())
+
+    def agente_terminou(jogo, resultado, erro) -> None:
+        from jarvis.agentes.controlador import frase_de_fim
+
+        frase = frase_de_fim(jogo, resultado, erro, cfg.assistente.tratamento)
+        print()
+        print(f"[Agente] {frase}")
+
+    assistente.ctx.agente.ao_terminar = agente_terminou
     nome = cfg.assistente.nome
 
     aquecimento = None
@@ -174,6 +211,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.baixar_modelos:
         baixar_modelos(cfg)
         return 0
+    if args.jogar_dino:
+        return jogar_dino(args.debug_agente)
     if args.testar_wake_word:
         from jarvis.core.voice_loop import testar_wake_word
 

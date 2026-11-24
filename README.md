@@ -4,10 +4,10 @@ Assistente pessoal para Windows que conversa em português, abre programas e sit
 controla o sistema e joga de forma básica. "Jarvis" é só o nome do assistente:
 o projeto não usa marcas, falas, vozes ou sons de nenhum personagem ou franquia.
 
-> **Estado atual: Fase 5.** Conversa por voz com wake word ("Hey Jarvis") ou push-to-talk
+> **Estado atual: Fase 6.** Conversa por voz com wake word ("Hey Jarvis") ou push-to-talk
 > (`Ctrl+Alt+J`), barge-in, modos ativo/descansando/escuta desligada, as skills do dia a dia
-> (apps, sites, volume e mídia, clima, lembretes, memória, ditado, tela e sistema) e mini-jogos
-> por voz. O agente que joga sozinho na tela e a interface (bandeja/HUD) chegam nas próximas fases.
+> (apps, sites, volume e mídia, clima, lembretes, memória, ditado, tela e sistema), mini-jogos
+> por voz e um agente que joga sozinho o Dino do Chrome. A interface (bandeja/HUD) chega na F7.
 
 ## O que ele sabe fazer
 
@@ -42,6 +42,27 @@ o projeto não usa marcas, falas, vozes ou sons de nenhum personagem ou franquia
 - Durante o jogo, as palavras esperadas ("pedra, papel, tesoura", "letra A, letra B"...) vão
   como dica para o Whisper, que costuma errar palavras soltas.
 - No modo texto, o tabuleiro do jogo da velha aparece desenhado no terminal.
+
+### Agente que joga sozinho (Dino do Chrome)
+
+> **Regra obrigatória:** o agente **nunca** deve ser usado em jogos online, multiplayer,
+> competitivos ou com anti-cheat. Isso viola os termos de uso e pode gerar banimento. Ele só
+> joga jogos da allowlist (`agentes/allowlist.py`), hoje só o Dino do Chrome, que é offline, e
+> sempre pede confirmação antes de começar.
+
+- Por voz: "Hey Jarvis, joga o dino". Ele pergunta se pode assumir o teclado, abre o Chrome em
+  **modo visitante** (não mexe nos seus perfis), vai para `chrome://dino` e joga.
+- Pelo terminal: `uv run python -m jarvis --jogar-dino` (com `--debug-agente` abre uma janela
+  com a visão do agente: as faixas de detecção em vermelho e laranja).
+- **Para parar na hora:** **F12**, mouse no **canto superior esquerdo** da tela, ou
+  "Hey Jarvis, para". As teclas são soltas imediatamente (medido: 5 ms do F12 até parar).
+- Como funciona: ele acha a linha do chão e o dinossauro, e a cada quadro (60 por segundo) olha
+  duas faixas à frente: rente ao chão (cactos e pássaros baixos → pula) e na altura da cabeça
+  (pássaros médios → abaixa). O momento do pulo acompanha a velocidade do jogo, que aumenta com
+  o tempo. Funciona no tema claro, no escuro e no modo noite.
+- Resultado medido nesta máquina: **730 pontos** numa partida. Ainda perde às vezes perto da troca
+  dia/noite e em pássaros na altura da cabeça.
+- Não use o mouse nem o teclado enquanto ele joga: o Chrome precisa ficar em foco.
 
 Comandos simples ("que horas são", "aumenta o volume", "como está o tempo", "pausa a música")
 são resolvidos localmente, sem chamar o LLM: respondem na hora e não gastam a cota gratuita.
@@ -184,6 +205,8 @@ licenciou em plataformas como ElevenLabs ou Fish Audio, ou a voz de alguém que 
 |---|---|
 | `--voz` | conversa por voz (wake word e push-to-talk) |
 | `--testar-wake-word` | mostra ao vivo a nota do "Hey Jarvis", para calibrar |
+| `--jogar-dino` | o agente joga o Dino do Chrome (F12 para) |
+| `--debug-agente` | com `--jogar-dino`: mostra a visão do agente |
 | `--texto` | conversa pelo terminal (padrão) |
 | `--listar-dispositivos` | lista microfones e alto-falantes |
 | `--baixar-modelos` | baixa o Whisper e a voz offline |
@@ -316,6 +339,8 @@ uv run ruff format .
 | "Não encontrei nenhum aplicativo chamado X" | apague `data/apps_cache.json` (a lista do Menu Iniciar é refeita) ou adicione o app em `apps.atalhos` |
 | "X não parece estar aberto" ao fechar | adicione o nome do processo em `apps.processos` (veja no Gerenciador de Tarefas → Detalhes) |
 | O ditado não digita | clique na janela onde quer escrever; janelas rodando como administrador não aceitam teclas de outros programas |
+| O agente do Dino não acha o jogo | deixe a janela do Chrome com o Dino visível e sem nada por cima; não mude o zoom da página |
+| O agente pula na hora errada | ajuste `DECOLAGEM_A`/`DECOLAGEM_B` em `agentes/dino.py` (maior = pula mais cedo) |
 | Muitos "RateLimitError (HTTP 429)" no log | é o limite gratuito do Groq (8 mil tokens/min); espere um minuto ou diminua `memoria.max_trocas` |
 | Primeira resposta do Ollama demora ~40 s | é o modelo (~5 GB) sendo carregado na VRAM. Sem chaves no `.env`, o Jarvis já começa a carregar ao abrir; depois disso as respostas saem em menos de 2 s |
 | Acentos estranhos no terminal | use o Windows Terminal; o Jarvis já força UTF-8 na saída |

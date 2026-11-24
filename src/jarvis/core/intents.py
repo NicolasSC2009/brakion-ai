@@ -87,6 +87,10 @@ _PARAR = re.compile(
     r"|nada|nao era nada|deixa)$"
 )
 
+_DINO_SOZINHO = re.compile(
+    r"^(?:joga|jogar|jogue|vai jogar)(?: o)?(?: jogo do)? (?:dino|dinossauro)"
+    r"(?: do chrome)?(?: sozinho| pra mim| para mim)?$"
+)
 _JOGAR = re.compile(
     r"^(?:vamos |quero |bora |vamo |vem )?(?:jogar|joga|brincar de)"
     r"(?: um| uma| o| a)?(?: jogo d[aeo])?(?: partida d[ae])? (?P<jogo>.+?)(?: comigo)?$"
@@ -102,7 +106,7 @@ _JOGOS: list[tuple[tuple[str, ...], str]] = [
 ]
 
 # Skills cujo atalho local responde "Pronto, senhor. <mensagem>."
-_ACOES = {"abrir_site", "volume", "midia", "iniciar_ditado"}
+_ACOES = {"abrir_site", "volume", "midia", "iniciar_ditado", "jogar_sozinho"}
 
 
 def normalizar_comando(texto: str, nome_assistente: str = "jarvis") -> str:
@@ -152,6 +156,8 @@ def detectar_intent(
         return IntentLocal("listar_habilidades")
     if _DITADO.match(comando):
         return IntentLocal("iniciar_ditado")
+    if _DINO_SOZINHO.match(comando):
+        return IntentLocal("jogar_sozinho", {"jogo": "dino"})
     if jogar := _JOGAR.match(comando):
         return _intent_de_jogo(jogar["jogo"])
     return None
