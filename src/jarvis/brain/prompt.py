@@ -96,6 +96,13 @@ _ORIENTACOES: list[tuple[set[str], str]] = [
         "já pedem confirmação sozinhos. Para explicar um erro copiado use "
         "ler_area_transferencia; um erro na tela, descrever_tela com a pergunta.",
     ),
+    (
+        {"copiar_texto", "apagar_arquivo", "organizar_downloads", "fechar_janela"},
+        "- PC: para resumir, traduzir ou corrigir o texto que o usuário copiou, leia com "
+        "ler_area_transferencia, faça você mesmo e entregue com copiar_texto (colar verdadeiro "
+        'só se ele pediu para colar). Depois de uma busca, "abre o segundo" usa numero. Apagar '
+        "vai sempre para a Lixeira. Nunca abra programas ou instaladores achados numa busca.",
+    ),
 ]
 _CONFIRMACAO = (
     "- Ações sensíveis já pedem confirmação ao usuário sozinhas. Chame a ferramenta direto, sem "

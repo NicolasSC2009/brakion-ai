@@ -256,7 +256,15 @@ def fechar_app(ctx: SkillContext, nome: NomeApp) -> SkillResult:
     rodando = sorted({p.info["name"] for p in psutil.process_iter(["name"]) if p.info["name"]})
     processo = encontrar_processo(nome, ctx.config.apps.processos, rodando)
     if processo is None:
-        return SkillResult(False, f"{nome} não parece estar aberto.")
+        # Apps da Microsoft Store (Calculadora, Fotos...) rodam dentro de outro processo:
+        # aí fecha pela janela, como clicar no X.
+        from jarvis.pc.janelas import buscar_janela, janelas_abertas
+
+        janela = buscar_janela(nome, janelas_abertas())
+        if janela is None or janela.processo in {"python.exe", "pythonw.exe"}:
+            return SkillResult(False, f"{nome} não parece estar aberto.")
+        winapi.fechar_hwnd(janela.hwnd)
+        return SkillResult(True, f"{janela.nome} fechado", {"janela": janela.titulo})
     resultado = winapi.executar(["taskkill", "/IM", processo])
     if resultado.returncode != 0:
         return SkillResult(False, f"Pedi para fechar {nome}, mas ele não fechou.")

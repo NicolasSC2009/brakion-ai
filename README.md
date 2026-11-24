@@ -104,6 +104,33 @@ eles erram mais. Peça em partes e revise sempre a comparação antes de aplicar
 - Tarefas têm tempo máximo (`programacao.timeout_tarefa_s`, 180 s). Se estourar, a árvore
   de processos inteira é encerrada.
 
+### Gerenciar o PC
+
+| Você diz | O que acontece |
+|---|---|
+| "Muda para o Chrome" / "volta pro VS Code" | traz a janela para a frente |
+| "Minimiza isso" / "maximiza o Spotify" / "joga o Chrome pra esquerda" | ajusta a janela (encaixa na metade da tela) |
+| "Coloca o Chrome e o VS Code lado a lado" | uma em cada metade |
+| "Mostra a área de trabalho" / "minimiza tudo" | Win+D |
+| "Fecha a janela do YouTube" / "fecha as outras janelas" | como clicar no X, **com confirmação**; o programa ainda pergunta se quer salvar. O Jarvis e o Explorador nunca entram no "fechar as outras" |
+| "Abre a pasta de downloads" / "abre meus documentos" | abre no Explorador |
+| "Acha o meu currículo" → "abre o segundo" | procura nas suas pastas (mais recentes primeiro) e abre pelo número |
+| "Apaga o boleto" | manda para a **Lixeira** (dá para restaurar), com confirmação |
+| "Quais os maiores arquivos dos downloads?" | para liberar espaço |
+| "Organiza os downloads" → "desfaz a organização" | separa os arquivos soltos em pastas por tipo; mostra o plano antes, nunca sobrescreve, não mexe em download em andamento e dá para desfazer |
+| "Como está o PC?" / "por que o PC está lento?" | CPU, memória, disco e os programas que mais pesam |
+| "Abre as configurações de bluetooth" (wifi, som, tela, Windows Update...) | abre a página das Configurações |
+| "Traduz o que eu copiei e cola" | lê o texto copiado (com confirmação), traduz e cola na janela da frente |
+
+- Programas e instaladores achados numa busca (.exe, .msi, .bat, .py, .lnk...) **nunca são
+  abertos** pelo Jarvis: ele mostra o arquivo na pasta e você decide.
+- Ele busca e apaga só nas suas pastas pessoais (Área de Trabalho, Documentos, Downloads,
+  Imagens, Vídeos, Músicas).
+- Colar é recusado se a janela da frente for um terminal: lá o texto colado poderia virar comando.
+- As páginas de configuração vêm de uma lista fixa; o LLM só escolhe o nome.
+- O Bloco de Notas do Windows 11 guarda as abas não salvas quando é fechado, mas outros programas
+  podem não guardar: o "fechar" sempre pede confirmação.
+
 ### Agente que joga sozinho (Dino do Chrome)
 
 > **Regra obrigatória:** o agente **nunca** deve ser usado em jogos online, multiplayer,

@@ -14,6 +14,7 @@ import string
 from dataclasses import dataclass, field
 from typing import Any
 
+from jarvis.core.intents_pc import detectar_intent_pc
 from jarvis.skills.base import SkillResult
 from jarvis.skills.web import buscar_favorito, normalizar_nome
 
@@ -135,6 +136,14 @@ _ACOES = {
     "jogar_sozinho",
     "abrir_projeto",
     "rodar_tarefa",
+    "mostrar_area_de_trabalho",
+    "abrir_pasta",
+    "focar_janela",
+    "lado_a_lado",
+    "ajustar_janela",
+    "abrir_configuracao",
+    "organizar_downloads",
+    "desfazer_organizacao",
 }
 
 
@@ -173,6 +182,8 @@ def detectar_intent(
         if tarefa["projeto"]:
             args["projeto"] = tarefa["projeto"]
         return IntentLocal("rodar_tarefa", args)
+    if pc := detectar_intent_pc(comando):
+        return IntentLocal(*pc)
     abrir = _ABRIR.match(comando)
     # Só atalha favoritos conhecidos; "abre o site da faculdade" vai para o LLM.
     if abrir and buscar_favorito(abrir.group("alvo"), favoritos):
