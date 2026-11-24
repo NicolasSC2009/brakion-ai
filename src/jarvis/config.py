@@ -52,6 +52,13 @@ class ProvedorCfg(BaseModel):
     modelo: str
     # Nome da variável do .env com a chave. None = provedor local sem chave (Ollama).
     chave_env: str | None = None
+    # Sobrescreve llm.timeout_s só para este provedor (o Ollama precisa de mais
+    # tempo na primeira chamada, enquanto carrega o modelo na VRAM).
+    timeout_s: float | None = None
+    # Só Ollama: carrega o modelo ao iniciar o Jarvis se ele for o primeiro da fila.
+    aquecer: bool = False
+    # Só Ollama: quanto tempo o modelo fica na VRAM depois da última conversa.
+    manter_carregado: str = "30m"
 
 
 class LLMCfg(BaseModel):

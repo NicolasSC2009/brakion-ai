@@ -20,6 +20,12 @@ llm:
     ollama:
       base_url: http://localhost:11434/v1
       modelo: qwen2.5:7b
+      # A primeira chamada carrega ~5 GB na VRAM; no disco frio isso levou 40 s.
+      timeout_s: 120
+      # Se o Ollama for o primeiro provedor disponível (ex.: sem chaves no .env),
+      # o modelo é carregado em segundo plano assim que o Jarvis abre.
+      aquecer: true
+      manter_carregado: 30m
   temperatura: 0.6
   timeout_s: 20
   # Tentativas por provedor em erros temporários (rate limit, timeout) antes de ir para o próximo.

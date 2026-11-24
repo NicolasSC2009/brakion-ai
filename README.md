@@ -146,4 +146,5 @@ uv run ruff format .
 | "Cérebro: nenhum" | coloque uma chave no `.env` ou instale e abra o Ollama |
 | "Estou sem acesso ao meu raciocínio" | veja `logs/jarvis.log`; geralmente é chave errada, limite gratuito ou Ollama fechado |
 | Ollama lento | confira com `ollama ps` se o modelo está na GPU; se estiver em "CPU", atualize o driver da AMD |
+| Primeira resposta do Ollama demora ~40 s | é o modelo (~5 GB) sendo carregado na VRAM. Sem chaves no `.env`, o Jarvis já começa a carregar ao abrir; depois disso as respostas saem em menos de 2 s |
 | Acentos estranhos no terminal | use o Windows Terminal; o Jarvis já força UTF-8 na saída |

@@ -9,7 +9,7 @@ import logging
 import sys
 from pathlib import Path
 
-from jarvis.brain.fabrica import criar_llm
+from jarvis.brain.fabrica import aquecer_ollama, criar_llm, provedor_para_aquecer
 from jarvis.config import Config, carregar_config
 from jarvis.core.assistant import Assistente
 from jarvis.logging_setup import configurar_logs
@@ -39,6 +39,12 @@ async def modo_texto(cfg: Config, benchmark: bool) -> None:
     assistente = Assistente(cfg, llm, confirmar=confirmar_por_texto)
     nome = cfg.assistente.nome
 
+    aquecimento = None
+    if (ollama := provedor_para_aquecer(cfg, llm)) is not None:
+        # Em segundo plano: você já pode digitar enquanto o modelo carrega.
+        aquecimento = asyncio.create_task(aquecer_ollama(ollama))
+        print(f"Carregando o modelo local ({ollama.modelo}) em segundo plano...")
+
     disponiveis = llm.disponiveis()
     print(f"{nome} no modo texto. Digite 'sair' para encerrar.")
     print(f"Cérebro, em ordem de tentativa: {', '.join(disponiveis) or 'nenhum'}")
@@ -61,6 +67,8 @@ async def modo_texto(cfg: Config, benchmark: bool) -> None:
         if benchmark and assistente.ultimo_cronometro:
             print(f"  [tempos] {assistente.ultimo_cronometro.resumo()}")
         print()
+    if aquecimento is not None and not aquecimento.done():
+        aquecimento.cancel()
     print(f"Até logo, {cfg.assistente.tratamento}.")
 
 
