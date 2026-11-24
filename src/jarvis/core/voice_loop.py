@@ -32,7 +32,7 @@ from jarvis.audio.capture import Bloco, Microfone, MicrofoneIndisponivel
 from jarvis.audio.devices import DispositivoNaoEncontrado, resolver_dispositivo
 from jarvis.audio.effects import aplicar_efeito, gerar_bipe
 from jarvis.audio.playback import Reprodutor
-from jarvis.audio.stt import TranscritorWhisper
+from jarvis.audio.stt import STTComFallback, TranscritorNuvem, TranscritorWhisper, montar_prompt
 from jarvis.audio.tts import (
     SintetizadorEdge,
     SintetizadorKokoro,
@@ -108,11 +108,34 @@ def criar_componentes(cfg: Config) -> Componentes:
         reprodutor=Reprodutor(saida),
         vad_gravacao=SileroVAD(),
         vad_barge_in=SileroVAD(),
-        stt=TranscritorWhisper(cfg.stt, PASTA_MODELOS, cfg.assistente.nome),
+        stt=criar_stt(cfg),
         tts=criar_tts(cfg),
         wake=wake,
         llm=criar_llm(cfg),
     )
+
+
+def criar_stt(cfg: Config):
+    """Whisper do PC, ou o do Groq com o do PC de reserva (`stt.motor: groq`)."""
+    local = TranscritorWhisper(cfg.stt, PASTA_MODELOS, cfg.assistente.nome)
+    if cfg.stt.motor != "groq":
+        return local
+    provedor = cfg.llm.provedores.get(cfg.stt.provedor_nuvem)
+    if provedor is None:
+        log.warning(
+            "stt.provedor_nuvem '%s' não configurado; usando o Whisper do PC",
+            cfg.stt.provedor_nuvem,
+        )
+        return local
+    nuvem = TranscritorNuvem(
+        base_url=provedor.base_url,
+        chave=cfg.segredos.chave(provedor.chave_env),
+        modelo=cfg.stt.modelo_nuvem,
+        idioma=cfg.stt.idioma,
+        prompt=montar_prompt(cfg.assistente.nome, cfg.stt.vocabulario),
+        timeout_s=cfg.stt.timeout_nuvem_s,
+    )
+    return STTComFallback(nuvem, local)
 
 
 def criar_tts(cfg: Config) -> TTSComFallback:

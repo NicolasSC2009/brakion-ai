@@ -303,6 +303,24 @@ aperte `Ctrl+Alt+K` antes, para ele não responder durante a calibração, e rei
 Para só ver as notas ao vivo, sem mudar nada: `--testar-wake-word`. Pronunciar "rêi djárvis",
 à inglesa, costuma dar notas mais altas.
 
+### Reconhecimento de voz: Groq ou só no PC
+
+Por padrão (`stt.motor: groq`) a frase que você fala depois do "Hey Jarvis" é transcrita pelo
+Whisper grande do Groq (grátis, mesma chave). Medido em nov/2026 com as mesmas frases:
+
+| | Tempo | Exemplo |
+|---|---|---|
+| Groq (whisper-large-v3-turbo) | 0,3–0,9 s | "Abre o projeto DangerMap", "tempo em Içara" (com o vocabulário) |
+| Whisper do PC (small) | 1,6–1,8 s | "Abre o projeto **de Anger Map**", "boleto da **Celeste**" |
+
+- Se o Groq falhar (sem internet, limite, chave inválida), o Whisper do PC assume sozinho e o
+  Groq descansa um minuto. Medido: a 1ª frase sem o Groq levou 3,3 s (carrega o Whisper do PC),
+  as seguintes 1,4 s.
+- Com o Groq funcionando, o Whisper do PC nem fica na memória (~330 MB a menos).
+- `stt.vocabulario` no config.yaml: palavras que você fala muito (nomes de projetos, cidades).
+  Elas viram dica para o Whisper; sem "Içara" na lista, o Groq escrevia "Isara".
+- Para nenhum áudio sair do PC: `stt.motor: local`.
+
 ### Interromper falando por cima (barge-in) e o eco
 
 Com alto-falantes, o microfone também capta a voz do próprio Jarvis, e o detector de voz não
@@ -465,7 +483,7 @@ Regras:
 | Nome da cidade do clima | o Open-Meteo. |
 | Código e saídas de programação | o provedor de LLM, **só** o que você pede: o arquivo que ele lê, o diff para o commit, o resumo da saída de um teste, o texto copiado (com confirmação). Arquivos de segredo nunca. |
 | Fatos lembrados e lembretes | ficam no PC (`data/jarvis.db`); os fatos vão junto com cada pergunta para o LLM. |
-| O áudio do microfone | **fica no PC**: wake word, detecção de voz e reconhecimento (Whisper) rodam localmente. Nada é gravado em disco. No modo ativo e no descansando o microfone fica aberto o tempo todo, mas o áudio só é transcrito depois do "Hey Jarvis" ou do atalho. |
+| O áudio do microfone | A wake word e a escuta contínua **ficam no PC**, e nada é gravado em disco. Com `stt.motor: groq` (o padrão agora), o áudio **só da frase que você fala depois do "Hey Jarvis" ou do atalho** vai para o Groq ser transcrito (Whisper large-v3-turbo). Descansando, nada é enviado. Com `stt.motor: local`, o reconhecimento também roda no PC e nenhum áudio sai do computador. |
 | Transcrições em log | só se `log.gravar_transcricoes: true` (padrão: desligado) |
 
 Atenção: no plano gratuito do Gemini, o Google pode usar o conteúdo enviado para melhorar

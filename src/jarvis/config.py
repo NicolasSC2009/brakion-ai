@@ -209,6 +209,14 @@ class VADCfg(BaseModel):
 
 
 class STTCfg(BaseModel):
+    # "local": Whisper no PC (nada sai do computador). "groq": Whisper large-v3-turbo do
+    # Groq (grátis, ~0,3-0,9 s, acerta mais nomes), com o Whisper do PC de reserva.
+    motor: str = "local"
+    provedor_nuvem: str = "groq"  # empresta base_url e chave de llm.provedores
+    modelo_nuvem: str = "whisper-large-v3-turbo"
+    timeout_nuvem_s: float = Field(default=5.0, gt=0, le=30)
+    # Palavras que você costuma dizer (nomes de projetos, cidades): viram dica para o Whisper.
+    vocabulario: list[str] = Field(default_factory=list)
     modelo: str = "small"
     dispositivo: str = "cpu"
     computacao: str = "int8"

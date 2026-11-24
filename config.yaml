@@ -151,7 +151,14 @@ vad:
   pre_roll_ms: 300
 
 stt:
-  # tiny / base / small / medium. "small" é o equilíbrio no i5-12400 (sem CUDA na AMD).
+  # groq: o que você fala DEPOIS do "Hey Jarvis" vai para o Whisper grande do Groq (grátis,
+  # mesma chave; ~0,5 s e acerta mais nomes). A wake word continua no PC. Se o Groq falhar,
+  # o Whisper do PC assume sozinho. Para nada de áudio sair do PC: motor: local
+  motor: groq
+  modelo_nuvem: whisper-large-v3-turbo
+  # Palavras que você fala muito e o Whisper pode errar (nomes de projetos, cidades).
+  vocabulario: [Içara, DangerMap, Rota SC, VS Code, Criciúma]
+  # Whisper do PC (reserva): tiny / base / small / medium. "small" é o equilíbrio no i5-12400.
   modelo: small
   dispositivo: cpu
   computacao: int8
@@ -187,7 +194,7 @@ wake_word:
   frase: Hey Jarvis
   # Nota mínima para ativar (0 a 1). Mais baixo = ativa mais fácil, mas com mais
   # ativações falsas. Calibre com a sua voz: python -m jarvis --calibrar-wake-word
-  limiar: 0.5
+  limiar: 0.40
 
 barge_in:
   # Interromper o Jarvis falando por cima dele.
