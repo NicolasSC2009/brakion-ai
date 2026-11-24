@@ -360,6 +360,20 @@ class _VADFixo:
         return self.prob
 
 
+class _EconomiaFalsa:
+    def __init__(self) -> None:
+        self.ativo = False
+        self.passos: list[str] = []
+
+    async def entrar(self) -> None:
+        self.ativo = True
+        self.passos.append("entrar")
+
+    async def sair(self) -> None:
+        self.ativo = False
+        self.passos.append("sair")
+
+
 @pytest.fixture
 def montar(cfg):
     def _montar(textos: list[str], respostas_llm=(), notas_wake=(), prob_barge=0.0):
@@ -376,24 +390,35 @@ def montar(cfg):
             llm=LLMComFallback([provedor], dormir=sem_espera),
         )
         sessao = SessaoVoz(cfg, comp)
+        sessao.economia = _EconomiaFalsa()
         return sessao, provedor
 
     return _montar
 
 
-async def test_dormir_ignorar_e_acordar(montar, capsys) -> None:
-    sessao, provedor = montar(["pode descansar", "que horas são", "hey jarvis, acorda"])
+async def test_descansar_economiza_e_hey_jarvis_ja_acorda(montar, capsys) -> None:
+    sessao, provedor = montar(["pode descansar"])
     await sessao.atender(Pedido("wake"))
     assert sessao.maquina.ativacao is Ativacao.DORMINDO
+    assert sessao.economia.ativo and sessao.economia.passos == ["entrar"]
 
-    await sessao.atender(Pedido("wake"))  # dormindo: ignora, nem atalho local responde
-    assert sessao.maquina.ativacao is Ativacao.DORMINDO
-    assert "São" not in capsys.readouterr().out
-
+    # Descansando, a wake word sozinha acorda: nem grava nem transcreve nada
+    # (o Whisper está fora da memória). Antes era preciso dizer também "acorda".
     await sessao.atender(Pedido("wake"))
     assert sessao.maquina.ativacao is Ativacao.ATIVO
-    assert sessao.maquina.estado is Estado.OCIOSO
+    assert sessao.economia.passos == ["entrar", "sair"]
+    assert sessao.comp.stt.textos == []  # só a primeira frase foi transcrita
+    assert "De volta" in capsys.readouterr().out
     assert provedor.chamadas == []  # nada disso passou pelo LLM
+
+
+async def test_desligar_escuta_tambem_economiza(montar) -> None:
+    sessao, _ = montar(["Jarvis, desligar escuta"])
+    await sessao.atender(Pedido("atalho"))
+    assert sessao.economia.passos == ["entrar"]
+    sessao._iniciar_escuta = lambda: None  # não abre o microfone de verdade no teste
+    await sessao.ativar()
+    assert sessao.economia.passos == ["entrar", "sair"] and not sessao.economia.ativo
 
 
 async def test_desligar_escuta_fecha_o_microfone(montar) -> None:

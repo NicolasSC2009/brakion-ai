@@ -80,6 +80,10 @@ class TranscritorWhisper:
         )
         log.info("Whisper %s carregado em %.1f s", self.cfg.modelo, time.perf_counter() - inicio)
 
+    def descarregar(self) -> None:
+        """Solta o modelo da memória (~330 MB). Recarrega sozinho no próximo uso (~1,5 s)."""
+        self._modelo = None
+
     async def carregar_async(self) -> None:
         await asyncio.to_thread(self.carregar)
 

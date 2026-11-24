@@ -262,9 +262,18 @@ Sem microfone (ou com o microfone ocupado), o Jarvis avisa e abre o modo texto.
 | Modo | O que ele ouve | Como entrar | Como sair |
 |---|---|---|---|
 | **Ativo** | "Hey Jarvis" e o atalho | — | — |
-| **Descansando** | só "Hey Jarvis, acorda" (o resto é ignorado, nada vai para a nuvem) | "Jarvis, pode descansar" ou `Ctrl+Alt+K` | "Hey Jarvis, acorda" ou `Ctrl+Alt+K` |
+| **Descansando** | só a wake word (nada é gravado nem vai para a nuvem) | "Jarvis, pode descansar" ou `Ctrl+Alt+K` | **"Hey Jarvis"** (sozinho já basta) ou `Ctrl+Alt+K` |
 | **Escuta desligada** | nada: o microfone fica **fechado** | "Jarvis, desligar escuta" | só `Ctrl+Alt+K` (o microfone está fechado, então voz não tem como funcionar) |
 | **Fechado** | nada: o programa fecha de vez | "Jarvis, pode se desligar" / "fecha o Jarvis" / "Jarvis, encerra" (ele pergunta antes; só um "sim" fecha) ou **Sair** no ícone da bandeja | abrir de novo (atalho do Jarvis, ou ele abre sozinho com o Windows se você ativou) |
+
+**Descansar devolve o PC para os jogos.** Descansando (e com a escuta desligada) o Jarvis:
+
+- solta da memória o Whisper e a voz: de 850 MB para 208 MB de RAM (medido);
+- tira o modelo do Ollama da placa de vídeo, se ele estiver lá: 4,4 GB de VRAM liberados (medido);
+- fica com prioridade "abaixo do normal" no Windows, então o jogo sempre ganha a disputa pela CPU;
+- continua só com a wake word, cerca de 10% de um núcleo do processador.
+
+Ao acordar ele toca o bipe na hora, recarrega tudo em ~1,7 s e diz "De volta, senhor".
 
 "Desliga o computador" continua sendo o comando de desligar o PC, nunca o de fechar o Jarvis.
 

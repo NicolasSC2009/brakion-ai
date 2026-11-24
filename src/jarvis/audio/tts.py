@@ -106,6 +106,9 @@ class SintetizadorPiper:
     def disponivel(self) -> bool:
         return self.arquivo.exists() and self.arquivo.with_suffix(".onnx.json").exists()
 
+    def descarregar(self) -> None:
+        self._voz = None
+
     def _carregar(self) -> Any:
         if self._voz is None:
             from piper import PiperVoice
@@ -173,6 +176,12 @@ class SintetizadorKokoro:
         else:
             self._estilo = sum(peso * self._kokoro.get_voice_style(nome) for nome, peso in partes)
 
+    def descarregar(self) -> None:
+        """Solta o modelo da memória (~420 MB). Recarrega sozinho na próxima fala."""
+        with self._trava:
+            self._kokoro = None
+            self._estilo = None
+
     def _sintetizar_sync(self, texto: str) -> np.ndarray:
         with self._trava:
             self._carregar()
@@ -227,6 +236,11 @@ class TTSComFallback:
         self._relogio = relogio
         self._principal_volta_em = 0.0
         self.ultimo_motor: str | None = None
+
+    def descarregar(self) -> None:
+        for motor in (self.principal, self.reserva):
+            if hasattr(motor, "descarregar"):
+                motor.descarregar()
 
     async def sintetizar(self, texto: str) -> np.ndarray:
         texto = limpar_para_fala(texto)

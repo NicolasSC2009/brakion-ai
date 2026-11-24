@@ -49,6 +49,7 @@ from jarvis.config import PASTA_MODELOS, Config
 from jarvis.core.activation import ComandoAtivacao, detectar_comando_ativacao
 from jarvis.core.assistant import Assistente
 from jarvis.core.db import Lembrete
+from jarvis.core.economia import ModoEconomia
 from jarvis.core.events import Barramento
 from jarvis.core.hotkeys import Atalhos
 from jarvis.core.metrics import Cronometro
@@ -151,6 +152,10 @@ class SessaoVoz:
         self.reprodutor = comp.reprodutor
         self.tts = comp.tts
         self.stt = comp.stt
+        ollama = cfg.llm.provedores.get("ollama")
+        self.economia = ModoEconomia(
+            self.stt, self.tts, (ollama.base_url, ollama.modelo) if ollama else None
+        )
         self.falador = Falador(comp.tts, comp.reprodutor)
         # Controle (lido pelas skills): não perturbe e ditado.
         self.nao_perturbe = cfg.nao_perturbe
@@ -298,8 +303,12 @@ class SessaoVoz:
     async def dormir(self) -> None:
         self.falador.interromper()
         self.maquina.mudar_ativacao(Ativacao.DORMINDO)
-        self._status(f"(descansando: diga '{self.cfg.wake_word.frase}, acorda' ou aperte o atalho)")
-        await self.falar_simples(f"Estarei descansando, {self.trat}.")
+        frase = self.cfg.wake_word.frase
+        self._status(f"(descansando, quase sem gastar o PC: diga '{frase}' ou aperte o atalho)")
+        await self.falar_simples(
+            f"Estarei descansando, {self.trat}. Para me chamar, é só dizer {frase}."
+        )
+        await self.economia.entrar()
 
     async def desligar_escuta(self) -> None:
         self.falador.interromper()
@@ -308,6 +317,7 @@ class SessaoVoz:
         )
         self.maquina.mudar_ativacao(Ativacao.DESLIGADO)
         self._parar_escuta()
+        await self.economia.entrar()
         atalho = self.cfg.atalhos.ativacao.upper()
         self._status(f"(escuta desligada: o microfone está fechado; {atalho} reativa)")
 
@@ -322,6 +332,9 @@ class SessaoVoz:
                 return
         self.maquina.mudar_ativacao(Ativacao.ATIVO)
         self._status("(ativo)")
+        if self.economia.ativo:
+            self.falador.tocar_efeito(self._bipe)  # retorno imediato enquanto recarrega
+            await self.economia.sair()
         await self.falar_simples(f"De volta, {self.trat}.")
 
     # ================= partes do fluxo =================
@@ -441,18 +454,15 @@ class SessaoVoz:
         if self.ditado and self.maquina.ativacao is Ativacao.ATIVO:
             await self._passo_do_ditado(pedido)
             return
-        dormindo = self.maquina.ativacao is Ativacao.DORMINDO
+        if self.maquina.ativacao is Ativacao.DORMINDO:
+            # Descansando, "Hey Jarvis" (ou o atalho) já acorda: nem grava nem transcreve.
+            # Antes era preciso dizer também "acorda", e o log mostrou 4 tentativas
+            # para conseguir (a frase saía cortada ou depois da hora).
+            self._pedido_pendente = False
+            await self.ativar()
+            return
         texto = await self.ouvir(pedido)
         comando = detectar_comando_ativacao(texto, self.cfg.assistente.chamadas)
-
-        if dormindo:
-            # Dormindo, só "acorda" vale; o resto é ignorado em silêncio.
-            self._ir(Estado.OCIOSO)
-            if comando is ComandoAtivacao.ACORDAR:
-                await self.ativar()
-            else:
-                log.info("Ignorado (descansando): %r", texto)
-            return
 
         jogando = self.assistente.jogos.ativo is not None
         if not texto and jogando and pedido.origem == "jogo":
@@ -552,7 +562,7 @@ class SessaoVoz:
         frase = frase_do_lembrete(lembrete, atrasado, self.trat)
         await asyncio.to_thread(winapi.notificar, self.cfg.assistente.nome, frase)
         if self.nao_perturbe or self.maquina.ativacao is not Ativacao.ATIVO:
-            log.info("Lembrete só como notificação: %s", lembrete.texto)
+            log.info("Lembrete %s só como notificação (não perturbe)", lembrete.id)
             return
         # Não atropela uma conversa: espera ficar ocioso (até 2 minutos).
         for _ in range(240):
