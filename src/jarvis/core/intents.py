@@ -71,6 +71,11 @@ _CLIMA_AMANHA = re.compile(
     r"^(?:vai chover amanha|como vai (?:estar|ficar|ser) o tempo amanha"
     r"|qual (?:e )?a previsao (?:para|de|pra) amanha|previsao (?:para|de|pra) amanha)$"
 )
+_NOTICIAS = re.compile(
+    r"^(?:quais (?:sao )?(?:as )?|me (?:diz|conta|fala) (?:as )?|(?:as )?)"
+    r"(?:principais )?(?:noticias|manchetes)(?: principais)?"
+    r"(?: d[eo] (?P<secao>mundo|brasil|esportes|tecnologia|economia|dia|hoje|agora))?$"
+)
 _HABILIDADES = re.compile(
     r"^(?:o que (?:voce|vc) (?:sabe|consegue|pode) fazer|quais (?:sao )?(?:os )?seus comandos"
     r"|me ajuda|ajuda)$"
@@ -152,6 +157,11 @@ def detectar_intent(
         return IntentLocal("clima", {"quando": "agora"})
     if _CLIMA_AMANHA.match(comando):
         return IntentLocal("clima", {"quando": "amanha"})
+    if noticias := _NOTICIAS.match(comando):
+        secao = noticias["secao"]
+        if secao in (None, "dia", "hoje", "agora"):
+            secao = "principais"
+        return IntentLocal("noticias", {"secao": secao})
     if _HABILIDADES.match(comando):
         return IntentLocal("listar_habilidades")
     if _DITADO.match(comando):
@@ -192,6 +202,8 @@ def resposta_local(intent: IntentLocal, resultado: SkillResult, tratamento: str)
     mensagem = resultado.mensagem.rstrip(".")
     if not resultado.ok:
         return f"Desculpe, {tratamento}. {mensagem}."
+    if intent.skill == "noticias":
+        return f"As principais manchetes agora, {tratamento}: {mensagem}."
     acao = intent.skill in _ACOES and intent.args.get("acao") != "consultar"
     if acao:
         if not mensagem or mensagem == "Pronto":

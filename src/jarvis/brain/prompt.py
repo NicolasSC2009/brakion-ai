@@ -72,6 +72,13 @@ _ORIENTACOES: list[tuple[set[str], str]] = [
         "use lembrar_fato.",
     ),
     ({"clima"}, "- Clima: sem cidade, use a cidade padrão."),
+    (
+        {"noticias"},
+        "- Você não sabe nada recente por conta própria. Para notícias, resultados de jogos, "
+        "placares ou qualquer acontecimento atual, use noticias (com o assunto, ex.: o time do "
+        "usuário que está na memória). Resuma em até três frases só com o que veio no resultado; "
+        "nunca invente placares, datas ou nomes.",
+    ),
 ]
 _CONFIRMACAO = (
     "- Ações sensíveis já pedem confirmação ao usuário sozinhas. Chame a ferramenta direto, sem "

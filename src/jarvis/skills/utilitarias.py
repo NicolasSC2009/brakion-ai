@@ -19,6 +19,7 @@ _GRUPOS = {
     "media": "controlar o volume e a música",
     "info": "dizer a hora e a data",
     "clima": "dar a previsão do tempo",
+    "noticias": "contar as notícias do momento",
     "lembretes": "criar lembretes e timers",
     "memoria": "guardar o que você me pedir para lembrar",
     "ditado": "digitar o que você ditar",
