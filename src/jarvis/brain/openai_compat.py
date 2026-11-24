@@ -92,11 +92,13 @@ class ProvedorOpenAICompat:
         precisa_chave: bool,
         temperatura: float = 0.6,
         timeout_s: float = 20,
+        esforco_raciocinio: str | None = None,
         cliente: Any = None,
     ) -> None:
         self.nome = nome
         self.modelo = modelo
         self.temperatura = temperatura
+        self.esforco_raciocinio = esforco_raciocinio
         self._disponivel = api_key is not None or not precisa_chave
         # max_retries=0: quem decide retry e fallback é o LLMComFallback.
         self._cliente = cliente or AsyncOpenAI(
@@ -120,6 +122,10 @@ class ProvedorOpenAICompat:
         }
         if ferramentas:
             parametros["tools"] = ferramentas
+        if self.esforco_raciocinio:
+            # Modelos que "pensam" antes de responder (gpt-oss, Gemini 3.x) ficam
+            # muito mais lentos no padrão; para um assistente de voz, "low" basta.
+            parametros["reasoning_effort"] = self.esforco_raciocinio
 
         acumulador = AcumuladorToolCalls()
         try:

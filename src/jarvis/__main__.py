@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 from jarvis.brain.fabrica import aquecer_ollama, criar_llm, provedor_para_aquecer
+from jarvis.brain.modelos import listar_modelos
 from jarvis.config import Config, carregar_config
 from jarvis.core.assistant import Assistente
 from jarvis.logging_setup import configurar_logs
@@ -31,6 +32,11 @@ def _ler_argumentos(argv: list[str] | None) -> argparse.Namespace:
     )
     parser.add_argument("--config", type=Path, help="caminho de outro config.yaml")
     parser.add_argument("--debug", action="store_true", help="mostra os logs também no terminal")
+    parser.add_argument(
+        "--listar-modelos",
+        action="store_true",
+        help="lista os modelos disponíveis em cada provedor e sai",
+    )
     return parser.parse_args(argv)
 
 
@@ -81,6 +87,14 @@ def main(argv: list[str] | None = None) -> int:
     args = _ler_argumentos(argv)
     cfg = carregar_config(args.config)
     configurar_logs(cfg.log, console=args.debug)
+
+    if args.listar_modelos:
+        for nome, modelos in listar_modelos(cfg).items():
+            em_uso = cfg.llm.provedores[nome].modelo
+            print(f"== {nome} (em uso: {em_uso})")
+            print(modelos if isinstance(modelos, str) else "\n".join(f"  {m}" for m in modelos))
+        return 0
+
     descobrir_skills()
     log.info("Jarvis iniciado; skills: %s", [s.nome for s in REGISTRO.listar()])
 

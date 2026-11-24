@@ -153,6 +153,20 @@ async def test_provedor_openai_compat_converte_stream() -> None:
     assert cliente.parametros["tools"] == ferramentas
 
 
+async def test_esforco_de_raciocinio_so_vai_quando_configurado() -> None:
+    mensagens = [{"role": "user", "content": "oi"}]
+    com = _ClienteFalso([])
+    p = ProvedorOpenAICompat("g", "u", "m", "k", True, esforco_raciocinio="low", cliente=com)
+    _ = [e async for e in p.stream(mensagens, [])]
+    assert com.parametros["reasoning_effort"] == "low"
+    assert "tools" not in com.parametros
+
+    sem = _ClienteFalso([])
+    p = ProvedorOpenAICompat("o", "u", "m", None, False, cliente=sem)
+    _ = [e async for e in p.stream(mensagens, [])]
+    assert "reasoning_effort" not in sem.parametros
+
+
 def test_disponibilidade_por_chave() -> None:
     cliente = _ClienteFalso([])
     assert not ProvedorOpenAICompat("groq", "u", "m", None, True, cliente=cliente).disponivel()

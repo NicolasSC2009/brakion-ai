@@ -32,6 +32,29 @@ def test_com_groq_nao_aquece_ollama(monkeypatch) -> None:
     assert provedor_para_aquecer(cfg, llm) is None
 
 
+def test_listar_modelos_sem_chave_nao_chama_api(monkeypatch) -> None:
+    from jarvis.brain import modelos
+
+    chamadas: list[str] = []
+
+    class _Resp:
+        def raise_for_status(self) -> None: ...
+
+        def json(self) -> dict:
+            return {"data": [{"id": "models/b"}, {"id": "a"}]}
+
+    def falso_get(url, headers, timeout):
+        chamadas.append(url)
+        return _Resp()
+
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setattr(modelos.httpx, "get", falso_get)
+    resultado = modelos.listar_modelos(_cfg(groq_api_key="gsk_teste"))
+    assert resultado["gemini"] == "sem chave no .env"
+    assert resultado["groq"] == ["a", "b"]
+    assert all("googleapis" not in url for url in chamadas)
+
+
 def test_timeout_por_provedor(monkeypatch) -> None:
     cfg = _cfg(groq_api_key="gsk_teste")
     llm = criar_llm(cfg)

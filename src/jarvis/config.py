@@ -55,6 +55,9 @@ class ProvedorCfg(BaseModel):
     # Sobrescreve llm.timeout_s só para este provedor (o Ollama precisa de mais
     # tempo na primeira chamada, enquanto carrega o modelo na VRAM).
     timeout_s: float | None = None
+    # Quanto o modelo "pensa" antes de responder (reasoning_effort): low/medium/high.
+    # None = não envia o parâmetro (para modelos que não têm raciocínio).
+    esforco_raciocinio: str | None = None
     # Só Ollama: carrega o modelo ao iniciar o Jarvis se ele for o primeiro da fila.
     aquecer: bool = False
     # Só Ollama: quanto tempo o modelo fica na VRAM depois da última conversa.

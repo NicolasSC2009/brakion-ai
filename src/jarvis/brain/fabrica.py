@@ -29,6 +29,7 @@ def criar_llm(cfg: Config) -> LLMComFallback:
                 precisa_chave=p.chave_env is not None,
                 temperatura=cfg.llm.temperatura,
                 timeout_s=p.timeout_s or cfg.llm.timeout_s,
+                esforco_raciocinio=p.esforco_raciocinio,
             )
         )
     return LLMComFallback(provedores, max_tentativas=cfg.llm.max_tentativas)

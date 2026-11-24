@@ -11,11 +11,15 @@ llm:
   provedores:
     groq:
       base_url: https://api.groq.com/openai/v1
-      modelo: llama-3.3-70b-versatile
+      # Modelos disponíveis na sua conta: python -m jarvis --listar-modelos
+      modelo: openai/gpt-oss-120b
+      esforco_raciocinio: low
       chave_env: GROQ_API_KEY
     gemini:
       base_url: https://generativelanguage.googleapis.com/v1beta/openai/
-      modelo: gemini-2.5-flash
+      # O alias gemini-flash-latest vivia retornando 503 (alta demanda) nos testes.
+      modelo: gemini-3.5-flash
+      esforco_raciocinio: low
       chave_env: GEMINI_API_KEY
     ollama:
       base_url: http://localhost:11434/v1

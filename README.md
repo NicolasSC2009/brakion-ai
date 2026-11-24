@@ -49,6 +49,19 @@ Opções:
 | `--benchmark` | mostra o tempo de cada etapa após cada resposta |
 | `--debug` | mostra os logs também no terminal |
 | `--config caminho.yaml` | usa outro arquivo de configuração |
+| `--listar-modelos` | lista os modelos que sua conta tem em cada provedor |
+
+### Modelos e o que esperar de cada um (medido em nov/2026)
+
+| Provedor | Modelo | Primeira palavra | Observação |
+|---|---|---|---|
+| Groq | `openai/gpt-oss-120b` | ~0,5–1 s | o mais rápido; bom com ferramentas, mas às vezes inventa curiosidades |
+| Gemini | `gemini-3.5-flash` | ~2,5 s | mais preciso em fatos; a primeira chamada às vezes demora |
+| Ollama | `qwen2.5:7b` | ~0,1–2 s (modelo carregado) | offline; mais limitado |
+
+Os provedores aposentam modelos com frequência. Se o log mostrar `NotFoundError (HTTP 404)`,
+rode `--listar-modelos` e troque o `modelo` no `config.yaml`. `esforco_raciocinio: low` deixa
+modelos que "pensam" antes de responder (gpt-oss, Gemini 3.x) bem mais rápidos.
 
 Exemplos para testar:
 
