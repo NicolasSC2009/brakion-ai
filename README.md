@@ -4,9 +4,10 @@ Assistente pessoal para Windows que conversa em português, abre programas e sit
 controla o sistema e joga de forma básica. "Jarvis" é só o nome do assistente:
 o projeto não usa marcas, falas, vozes ou sons de nenhum personagem ou franquia.
 
-> **Estado atual: Fase 1.** Conversa por texto no terminal, com LLM em streaming,
-> ferramentas (hora, data, abrir site, pesquisar) e fallback automático entre provedores.
-> Voz, wake word, skills de sistema, jogos e interface chegam nas próximas fases.
+> **Estado atual: Fase 2.** Conversa por voz com push-to-talk (`Ctrl+Alt+J`) ou por texto,
+> com LLM em streaming, ferramentas (hora, data, abrir site, pesquisar) e fallback automático
+> entre provedores de LLM e de voz. Wake word, skills de sistema, jogos e interface chegam nas
+> próximas fases.
 
 ## Requisitos
 
@@ -33,19 +34,53 @@ Na pasta do projeto:
 uv sync
 copy .env.example .env               # depois edite o .env e cole suas chaves
 ollama pull qwen2.5:7b               # opcional: modelo local (~4,7 GB)
+uv run python -m jarvis --baixar-modelos   # Whisper small (~480 MB) e voz offline (~60 MB)
 ```
+
+O `--baixar-modelos` é opcional: o modo voz baixa o que faltar na primeira vez que abre.
 
 ## Como usar
 
 ```powershell
-uv run python -m jarvis --texto
+uv run python -m jarvis --voz        # por voz
+uv run python -m jarvis --texto      # pelo terminal
 ```
 
-Opções:
+### Modo voz
+
+1. Aperte **`Ctrl+Alt+J`** (funciona com qualquer janela em foco). Um bipe curto avisa
+   que ele está ouvindo.
+2. Fale normalmente. Ele para de ouvir sozinho quando você fica ~0,8 s em silêncio
+   (ou aperte o atalho de novo para encerrar na hora).
+3. Ele responde falando, frase por frase, enquanto ainda está pensando no resto.
+4. Apertar o atalho **enquanto ele fala** interrompe a fala e já começa a ouvir.
+
+Sem microfone (ou com o microfone ocupado), o Jarvis avisa e abre o modo texto.
+
+Tempos medidos nesta máquina (i5-12400, sem GPU NVIDIA):
+
+| Etapa | Tempo |
+|---|---|
+| Reconhecimento (Whisper `small`, CPU) | ~1,4 s para 3–4 s de fala |
+| Texto → primeiro som (Groq + edge-tts) | ~1,9 s em respostas curtas, ~2–3 s em longas |
+| Fim da sua fala → primeiro som | ~3,5–4,5 s (inclui 0,8 s de silêncio para saber que você terminou) |
+
+### A voz
+
+A voz é a `pt-BR-AntonioNeural` (edge-tts) um pouco mais grave e lenta, com um efeito
+próprio em `audio/effects.py`: realce de agudos, um chorus leve (o que dá o caráter
+"sintético") e uma reverberação curta. Tudo ajustável em `tts.efeito` no config.yaml;
+zere os valores para ouvir a voz pura. Sem internet, a voz passa para o Piper
+(`pt_BR-faber-medium`), que roda local.
+
+### Opções de linha de comando
 
 | Opção | O que faz |
 |---|---|
-| `--texto` | conversa pelo terminal (padrão nesta fase) |
+| `--voz` | conversa por voz (push-to-talk) |
+| `--texto` | conversa pelo terminal (padrão) |
+| `--listar-dispositivos` | lista microfones e alto-falantes |
+| `--baixar-modelos` | baixa o Whisper e a voz offline |
 | `--benchmark` | mostra o tempo de cada etapa após cada resposta |
 | `--debug` | mostra os logs também no terminal |
 | `--config caminho.yaml` | usa outro arquivo de configuração |
@@ -139,6 +174,8 @@ Regras:
 | Dado | Para onde vai |
 |---|---|
 | O texto que você digita/fala e as respostas | o provedor de LLM em uso (Groq ou Google). Com o Ollama, fica tudo local. |
+| O texto das respostas faladas | o serviço de voz da Microsoft (edge-tts). Sem internet, o Piper fala localmente. |
+| O áudio do microfone | **fica no PC**: o reconhecimento (Whisper) e a detecção de voz rodam localmente. Nada é gravado em disco. |
 | Transcrições em log | só se `log.gravar_transcricoes: true` (padrão: desligado) |
 
 Atenção: no plano gratuito do Gemini, o Google pode usar o conteúdo enviado para melhorar
@@ -159,5 +196,10 @@ uv run ruff format .
 | "Cérebro: nenhum" | coloque uma chave no `.env` ou instale e abra o Ollama |
 | "Estou sem acesso ao meu raciocínio" | veja `logs/jarvis.log`; geralmente é chave errada, limite gratuito ou Ollama fechado |
 | Ollama lento | confira com `ollama ps` se o modelo está na GPU; se estiver em "CPU", atualize o driver da AMD |
+| O atalho não faz nada | se a janela em foco estiver rodando como administrador, o Windows não repassa as teclas; clique em outra janela. Antivírus às vezes bloqueia o hook de teclado |
+| Ele não me ouve / ouve o microfone errado | rode `--listar-dispositivos` e coloque parte do nome certo em `audio.microfone`. Confira também Configurações → Privacidade → Microfone → "Permitir que aplicativos da área de trabalho acessem o microfone" |
+| Ele corta minha frase no meio | aumente `vad.silencio_fim_ms` (ex.: 1000) |
+| Demora para perceber que parei de falar | diminua `vad.silencio_fim_ms` (ex.: 600) |
+| Entende errado | troque `stt.modelo` para `medium` (mais preciso, ~2–3× mais lento) |
 | Primeira resposta do Ollama demora ~40 s | é o modelo (~5 GB) sendo carregado na VRAM. Sem chaves no `.env`, o Jarvis já começa a carregar ao abrir; depois disso as respostas saem em menos de 2 s |
 | Acentos estranhos no terminal | use o Windows Terminal; o Jarvis já força UTF-8 na saída |

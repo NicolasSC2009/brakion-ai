@@ -59,6 +59,46 @@ web:
     youtube: https://www.youtube.com/results?search_query={termo}
     wikipedia: https://pt.wikipedia.org/w/index.php?search={termo}
 
+audio:
+  # Parte do nome do dispositivo; veja: python -m jarvis --listar-dispositivos
+  # null = o padrão do Windows.
+  microfone: null
+  alto_falante: null
+  bipe: true
+
+vad:
+  limiar: 0.5
+  silencio_fim_ms: 800
+  fala_minima_ms: 150
+  espera_inicio_s: 6
+  max_frase_s: 20
+  pre_roll_ms: 300
+
+stt:
+  # tiny / base / small / medium. "small" é o equilíbrio no i5-12400 (sem CUDA na AMD).
+  modelo: small
+  dispositivo: cpu
+  computacao: int8
+  idioma: pt
+  beam_size: 1
+
+tts:
+  voz: pt-BR-AntonioNeural
+  velocidade: "-4%"
+  tom: "-6Hz"
+  efeito:
+    ativo: true
+    reverb: 0.10
+    chorus: 0.18
+    brilho_db: 2.0
+  voz_offline: pt_BR-faber-medium
+  timeout_online_s: 6
+
+atalhos:
+  # Aperte uma vez e fale; ele para de ouvir sozinho quando você fica em silêncio.
+  # Apertar de novo enquanto ele fala interrompe a fala.
+  falar: ctrl+alt+j
+
 log:
   nivel: INFO
   pasta: logs

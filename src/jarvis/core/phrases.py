@@ -14,12 +14,21 @@ import re
 _FIM_DE_FRASE = re.compile(r"(?<=[.!?…;:])\s+")
 
 
+_VIRGULA = re.compile(r",\s+")
+
+
 class DivisorFrases:
-    def __init__(self, min_caracteres: int = 12) -> None:
+    def __init__(self, min_caracteres: int = 12, min_virgula_inicial: int | None = 25) -> None:
         # Frases muito curtas ("Pronto.") são juntadas com a próxima para o
         # TTS não soar picotado.
         self.min_caracteres = min_caracteres
+        # O edge-tts demora mais quanto maior o texto. Por isso a PRIMEIRA frase
+        # também é cortada na primeira vírgula depois de N caracteres: o primeiro
+        # som sai antes, e o resto é sintetizado enquanto ele toca.
+        # None desliga o corte.
+        self.min_virgula_inicial = min_virgula_inicial
         self._buffer = ""
+        self._emitiu = False
 
     def alimentar(self, texto: str) -> list[str]:
         self._buffer += texto
@@ -35,7 +44,18 @@ class DivisorFrases:
                 pendente = ""
         if pendente:
             self._buffer = f"{pendente} {self._buffer}" if self._buffer else pendente + " "
+        if not frases and not self._emitiu and self.min_virgula_inicial is not None:
+            frases = self._cortar_na_virgula()
+        self._emitiu = self._emitiu or bool(frases)
         return frases
+
+    def _cortar_na_virgula(self) -> list[str]:
+        for virgula in _VIRGULA.finditer(self._buffer):
+            if virgula.start() >= self.min_virgula_inicial:
+                frase = self._buffer[: virgula.start() + 1].strip()
+                self._buffer = self._buffer[virgula.end() :]
+                return [frase]
+        return []
 
     def finalizar(self) -> list[str]:
         resto = self._buffer.strip()

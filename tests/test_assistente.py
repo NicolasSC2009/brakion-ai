@@ -151,6 +151,29 @@ def test_divisor_de_frases() -> None:
     ]
 
 
+def test_divisor_corta_so_a_primeira_frase_na_virgula() -> None:
+    divisor = DivisorFrases(min_caracteres=12, min_virgula_inicial=25)
+    frases = []
+    for pedaco in [
+        "A luz do Sol contém todas as cores, mas a atmosfera ",
+        "espalha mais o azul, que tem onda curta. Por isso, ",
+        "o céu parece azul.",
+    ]:
+        frases += divisor.alimentar(pedaco)
+    frases += divisor.finalizar()
+    assert frases == [
+        "A luz do Sol contém todas as cores,",
+        "mas a atmosfera espalha mais o azul, que tem onda curta.",
+        "Por isso, o céu parece azul.",
+    ]
+
+
+def test_divisor_nao_corta_virgula_cedo_demais() -> None:
+    divisor = DivisorFrases(min_virgula_inicial=25)
+    assert divisor.alimentar("Sim, senhor, ") == []
+    assert DivisorFrases(min_virgula_inicial=None).alimentar("x" * 40 + ", resto") == []
+
+
 def test_divisor_junta_frases_curtas() -> None:
     divisor = DivisorFrases(min_caracteres=12)
     assert divisor.alimentar("Ok. Sim. Agora é a frase longa. ") == [

@@ -26,7 +26,7 @@ def _ler_argumentos(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="jarvis", description="Assistente pessoal por voz.")
     modo = parser.add_mutually_exclusive_group()
     modo.add_argument("--texto", action="store_true", help="conversa pelo terminal (padrão)")
-    modo.add_argument("--voz", action="store_true", help="conversa por voz (a partir da F2)")
+    modo.add_argument("--voz", action="store_true", help="conversa por voz (push-to-talk)")
     parser.add_argument(
         "--benchmark", action="store_true", help="mostra o tempo de cada etapa após cada resposta"
     )
@@ -37,7 +37,39 @@ def _ler_argumentos(argv: list[str] | None) -> argparse.Namespace:
         action="store_true",
         help="lista os modelos disponíveis em cada provedor e sai",
     )
+    parser.add_argument(
+        "--listar-dispositivos", action="store_true", help="lista microfones e alto-falantes e sai"
+    )
+    parser.add_argument(
+        "--baixar-modelos",
+        action="store_true",
+        help="baixa o modelo do Whisper e a voz offline do Piper e sai",
+    )
     return parser.parse_args(argv)
+
+
+def baixar_modelos(cfg: Config) -> None:
+    from jarvis.audio.stt import TranscritorWhisper
+    from jarvis.audio.tts import baixar_voz_piper
+    from jarvis.config import PASTA_MODELOS
+
+    print(f"Whisper '{cfg.stt.modelo}' (pode levar alguns minutos na primeira vez)...")
+    TranscritorWhisper(cfg.stt, PASTA_MODELOS).carregar()
+    print(f"Voz offline do Piper '{cfg.tts.voz_offline}'...")
+    baixar_voz_piper(cfg.tts.voz_offline, PASTA_MODELOS)
+    print(f"Pronto. Modelos em {PASTA_MODELOS}")
+
+
+async def modo_voz(cfg: Config, benchmark: bool) -> None:
+    from jarvis.core.voice_loop import ModoVozIndisponivel, SessaoVoz
+
+    try:
+        await SessaoVoz(cfg, benchmark).executar()
+    except ModoVozIndisponivel as erro:
+        log.error("Modo voz indisponível: %s", erro)
+        print(f"\nNão consegui usar o áudio: {erro}")
+        print("Abrindo o modo texto.\n")
+        await modo_texto(cfg, benchmark)
 
 
 async def modo_texto(cfg: Config, benchmark: bool) -> None:
@@ -75,7 +107,6 @@ async def modo_texto(cfg: Config, benchmark: bool) -> None:
         print()
     if aquecimento is not None and not aquecimento.done():
         aquecimento.cancel()
-    print(f"Até logo, {cfg.assistente.tratamento}.")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -94,15 +125,23 @@ def main(argv: list[str] | None = None) -> int:
             print(f"== {nome} (em uso: {em_uso})")
             print(modelos if isinstance(modelos, str) else "\n".join(f"  {m}" for m in modelos))
         return 0
+    if args.listar_dispositivos:
+        from jarvis.audio.devices import descrever_dispositivos
+
+        print(descrever_dispositivos())
+        return 0
+    if args.baixar_modelos:
+        baixar_modelos(cfg)
+        return 0
 
     descobrir_skills()
     log.info("Jarvis iniciado; skills: %s", [s.nome for s in REGISTRO.listar()])
 
-    if args.voz:
-        print("O modo voz chega na fase 2. Abrindo o modo texto.\n")
+    modo = modo_voz if args.voz else modo_texto
     # Ctrl+C encerra sem despejar um traceback na tela.
     with contextlib.suppress(KeyboardInterrupt):
-        asyncio.run(modo_texto(cfg, args.benchmark))
+        asyncio.run(modo(cfg, args.benchmark))
+    print(f"Até logo, {cfg.assistente.tratamento}.")
     return 0
 
 

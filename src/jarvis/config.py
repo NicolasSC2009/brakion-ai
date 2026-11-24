@@ -14,6 +14,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 RAIZ_PROJETO = Path(__file__).resolve().parents[2]
 CONFIG_PADRAO = RAIZ_PROJETO / "config.yaml"
+PASTA_MODELOS = RAIZ_PROJETO / "models"
 
 
 class Segredos(BaseSettings):
@@ -92,6 +93,66 @@ class WebCfg(BaseModel):
     )
 
 
+class AudioCfg(BaseModel):
+    # Parte do nome do dispositivo (veja --listar-dispositivos). None = padrão do Windows.
+    microfone: str | None = None
+    alto_falante: str | None = None
+    # Bipe curto avisando que começou a ouvir.
+    bipe: bool = True
+
+
+class VADCfg(BaseModel):
+    # Probabilidade mínima (0 a 1) para considerar um trecho como fala.
+    limiar: float = Field(default=0.5, gt=0, lt=1)
+    # Silêncio depois da fala que encerra a frase.
+    silencio_fim_ms: int = 800
+    # Fala mínima para valer (filtra cliques e tosses curtas).
+    fala_minima_ms: int = 150
+    # Quanto esperar você começar a falar depois do atalho.
+    espera_inicio_s: float = 6.0
+    max_frase_s: float = 20.0
+    # Áudio guardado de ANTES de a fala ser detectada, para não comer a primeira sílaba.
+    pre_roll_ms: int = 300
+
+
+class STTCfg(BaseModel):
+    modelo: str = "small"
+    dispositivo: str = "cpu"
+    computacao: str = "int8"
+    idioma: str = "pt"
+    # 1 = busca gulosa: bem mais rápido, com perda pequena de precisão em frases curtas.
+    beam_size: int = Field(default=1, ge=1)
+    # 0 = o CTranslate2 escolhe.
+    threads: int = 0
+
+
+class EfeitoCfg(BaseModel):
+    """Efeito que dá o timbre de "IA mordomo" à voz. Tudo em 0 = voz pura."""
+
+    ativo: bool = True
+    # Reverberação curta de sala (0 a 1).
+    reverb: float = Field(default=0.10, ge=0, le=1)
+    # Leve duplicação modulada (chorus); é o que soa "sintético".
+    chorus: float = Field(default=0.18, ge=0, le=1)
+    # Realce de agudos em dB (presença/brilho).
+    brilho_db: float = Field(default=2.0, ge=0, le=12)
+
+
+class TTSCfg(BaseModel):
+    voz: str = "pt-BR-AntonioNeural"
+    velocidade: str = "-4%"
+    tom: str = "-6Hz"
+    efeito: EfeitoCfg = Field(default_factory=EfeitoCfg)
+    # Voz do Piper usada sem internet (baixada em models/piper/).
+    voz_offline: str = "pt_BR-faber-medium"
+    # Tempo máximo esperando o edge-tts antes de cair para o Piper.
+    timeout_online_s: float = 6.0
+
+
+class AtalhosCfg(BaseModel):
+    falar: str = "ctrl+alt+j"
+
+
 class LogCfg(BaseModel):
     nivel: str = "INFO"
     pasta: str = "logs"
@@ -104,6 +165,11 @@ class Config(BaseModel):
     memoria: MemoriaCfg = Field(default_factory=MemoriaCfg)
     intents_locais: IntentsCfg = Field(default_factory=IntentsCfg)
     web: WebCfg = Field(default_factory=WebCfg)
+    audio: AudioCfg = Field(default_factory=AudioCfg)
+    vad: VADCfg = Field(default_factory=VADCfg)
+    stt: STTCfg = Field(default_factory=STTCfg)
+    tts: TTSCfg = Field(default_factory=TTSCfg)
+    atalhos: AtalhosCfg = Field(default_factory=AtalhosCfg)
     log: LogCfg = Field(default_factory=LogCfg)
     # exclude=True: os segredos nunca aparecem num model_dump()/log da config.
     segredos: Segredos = Field(default_factory=Segredos, exclude=True, repr=False)
