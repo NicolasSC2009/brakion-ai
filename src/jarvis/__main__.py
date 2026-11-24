@@ -45,26 +45,34 @@ def _ler_argumentos(argv: list[str] | None) -> argparse.Namespace:
         action="store_true",
         help="baixa o modelo do Whisper e a voz offline do Piper e sai",
     )
+    parser.add_argument(
+        "--testar-wake-word",
+        action="store_true",
+        help="mostra ao vivo a nota do 'Hey Jarvis' para calibrar o limiar",
+    )
     return parser.parse_args(argv)
 
 
 def baixar_modelos(cfg: Config) -> None:
     from jarvis.audio.stt import TranscritorWhisper
     from jarvis.audio.tts import baixar_voz_piper
+    from jarvis.audio.wakeword import garantir_modelos
     from jarvis.config import PASTA_MODELOS
 
     print(f"Whisper '{cfg.stt.modelo}' (pode levar alguns minutos na primeira vez)...")
     TranscritorWhisper(cfg.stt, PASTA_MODELOS).carregar()
     print(f"Voz offline do Piper '{cfg.tts.voz_offline}'...")
     baixar_voz_piper(cfg.tts.voz_offline, PASTA_MODELOS)
+    print(f"Wake word '{cfg.wake_word.modelo}'...")
+    garantir_modelos(PASTA_MODELOS / "openwakeword", cfg.wake_word.modelo)
     print(f"Pronto. Modelos em {PASTA_MODELOS}")
 
 
 async def modo_voz(cfg: Config, benchmark: bool) -> None:
-    from jarvis.core.voice_loop import ModoVozIndisponivel, SessaoVoz
+    from jarvis.core.voice_loop import ModoVozIndisponivel, SessaoVoz, criar_componentes
 
     try:
-        await SessaoVoz(cfg, benchmark).executar()
+        await SessaoVoz(cfg, criar_componentes(cfg), benchmark).executar()
     except ModoVozIndisponivel as erro:
         log.error("Modo voz indisponível: %s", erro)
         print(f"\nNão consegui usar o áudio: {erro}")
@@ -132,6 +140,12 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.baixar_modelos:
         baixar_modelos(cfg)
+        return 0
+    if args.testar_wake_word:
+        from jarvis.core.voice_loop import testar_wake_word
+
+        with contextlib.suppress(KeyboardInterrupt):
+            asyncio.run(testar_wake_word(cfg))
         return 0
 
     descobrir_skills()

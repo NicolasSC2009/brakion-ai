@@ -94,10 +94,29 @@ tts:
   voz_offline: pt_BR-faber-medium
   timeout_online_s: 6
 
+wake_word:
+  ativo: true
+  # Frase de ativação: "Hey Jarvis" (modelo pré-treinado do openWakeWord, roda local).
+  modelo: hey_jarvis
+  # Nota mínima para ativar (0 a 1). Mais baixo = ativa mais fácil, mas com mais
+  # ativações falsas. Calibre com: python -m jarvis --testar-wake-word
+  limiar: 0.5
+
+barge_in:
+  # Interromper o Jarvis falando por cima dele.
+  vad: true          # pela voz, com proteção contra o eco dos alto-falantes
+  palavra: true      # dizendo "Hey Jarvis" enquanto ele fala
+  margem_db: 6       # quanto sua voz precisa estar acima do eco previsto
+  fala_minima_ms: 250
+  limiar_vad: 0.7
+  piso_rms: 0.003
+
 atalhos:
   # Aperte uma vez e fale; ele para de ouvir sozinho quando você fica em silêncio.
   # Apertar de novo enquanto ele fala interrompe a fala.
   falar: ctrl+alt+j
+  # Ativo → descansando; descansando ou escuta desligada → ativo.
+  ativacao: ctrl+alt+k
 
 log:
   nivel: INFO

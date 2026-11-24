@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import threading
+import time
 from collections import deque
 
 import numpy as np
@@ -28,6 +29,9 @@ class Reprodutor:
         self._vazio = threading.Event()
         self._vazio.set()
         self._fluxo: sd.OutputStream | None = None
+        # (instante, RMS) de cada bloco tocado: referência para o portão de eco.
+        self._energias: deque[tuple[float, float]] = deque(maxlen=100)
+        self._relogio = time.monotonic
 
     def iniciar(self) -> None:
         self._fluxo = sd.OutputStream(
@@ -63,6 +67,12 @@ class Reprodutor:
             self._posicao = 0
             self._vazio.set()
 
+    def energia_recente(self, janela_s: float = 0.3) -> float:
+        """Maior RMS tocado na janela (cobre a latência até o microfone e a reverberação)."""
+        limite = self._relogio() - janela_s
+        with self._trava:
+            return max((rms for t, rms in self._energias if t >= limite), default=0.0)
+
     async def aguardar(self) -> None:
         """Espera a fila esvaziar (ou `parar()` ser chamado)."""
         await asyncio.to_thread(self._vazio.wait)
@@ -84,3 +94,5 @@ class Reprodutor:
             destino[escritos:] = 0
             if not self._fila:
                 self._vazio.set()
+            rms = float(np.sqrt(np.mean(destino * destino))) if frames else 0.0
+            self._energias.append((self._relogio(), rms))

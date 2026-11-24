@@ -149,8 +149,33 @@ class TTSCfg(BaseModel):
     timeout_online_s: float = 6.0
 
 
+class WakeWordCfg(BaseModel):
+    ativo: bool = True
+    # Modelo pré-treinado do openWakeWord (frase: "hey Jarvis").
+    modelo: str = "hey_jarvis"
+    # Nota mínima (0 a 1). Calibre com: python -m jarvis --testar-wake-word
+    limiar: float = Field(default=0.5, gt=0, lt=1)
+
+
+class BargeInCfg(BaseModel):
+    """Interromper o Jarvis falando por cima dele."""
+
+    # Pela voz (VAD) com portão de eco: só vale fala mais alta que o eco previsto
+    # da própria voz do Jarvis nos alto-falantes.
+    vad: bool = True
+    # Dizer a wake word ("Hey Jarvis") durante a fala também interrompe.
+    palavra: bool = True
+    margem_db: float = 6.0
+    fala_minima_ms: int = 250
+    limiar_vad: float = Field(default=0.7, gt=0, lt=1)
+    # Energia mínima absoluta (RMS) para contar como alguém falando.
+    piso_rms: float = 0.003
+
+
 class AtalhosCfg(BaseModel):
     falar: str = "ctrl+alt+j"
+    # ATIVO → DORMINDO; DORMINDO/DESLIGADO → ATIVO.
+    ativacao: str = "ctrl+alt+k"
 
 
 class LogCfg(BaseModel):
@@ -169,6 +194,8 @@ class Config(BaseModel):
     vad: VADCfg = Field(default_factory=VADCfg)
     stt: STTCfg = Field(default_factory=STTCfg)
     tts: TTSCfg = Field(default_factory=TTSCfg)
+    wake_word: WakeWordCfg = Field(default_factory=WakeWordCfg)
+    barge_in: BargeInCfg = Field(default_factory=BargeInCfg)
     atalhos: AtalhosCfg = Field(default_factory=AtalhosCfg)
     log: LogCfg = Field(default_factory=LogCfg)
     # exclude=True: os segredos nunca aparecem num model_dump()/log da config.

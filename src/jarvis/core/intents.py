@@ -43,9 +43,10 @@ _ABRIR = re.compile(
 def normalizar_comando(texto: str, nome_assistente: str = "jarvis") -> str:
     """Minúsculas, sem acento, sem pontuação e sem o nome do assistente no início."""
     texto = normalizar_nome(texto.translate(_PONTUACAO))
-    nome = normalizar_nome(nome_assistente)
-    if texto.startswith(nome + " "):
-        texto = texto[len(nome) + 1 :]
+    nome = re.escape(normalizar_nome(nome_assistente))
+    # Tira a chamada do começo: "hey jarvis", "ei jarvis", "oi jarvis", "jarvis".
+    # O Whisper às vezes escreve "hey" como "ei", "hei" ou "rei".
+    texto = re.sub(rf"^(?:(?:hey|hei|ei|oi|ola|rei)\s+)?{nome}(?:\s+|$)", "", texto)
     return texto.strip()
 
 

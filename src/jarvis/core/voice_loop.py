@@ -1,21 +1,32 @@
-"""Modo voz (F2): push-to-talk → grava → transcreve → responde falando.
+"""Modo voz: wake word, push-to-talk, barge-in e os três modos de ativação.
 
-Fluxo de uma interação:
+Duas tarefas rodam em paralelo:
 
-    Ctrl+Alt+J ─► bipe ─► grava até o silêncio (VAD) ─► Whisper (CPU)
-        ─► Assistente (atalho local ou LLM + tools) ─► Falador (TTS por frase)
+1. ESCUTA (sempre, exceto com a escuta desligada): recebe cada bloco do
+   microfone e decide se é hora de agir:
+     - wake word "Hey Jarvis"            → pede para ouvir (e cala a fala, se houver);
+     - você falando por cima do Jarvis   → barge-in (portão de eco + VAD).
+2. PRINCIPAL: atende um pedido por vez:
+     ouvir (VAD + Whisper) → comandos de ativação → Assistente → falar.
 
-Apertar o atalho de novo enquanto ele fala interrompe a fala e já começa a
-ouvir. Apertar enquanto ele ouve encerra a gravação na hora.
+Os pedidos chegam por uma fila (wake word, atalho Ctrl+Alt+J ou barge-in),
+então a escuta nunca espera a resposta terminar para perceber algo novo.
 """
 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
 import sys
+from collections import deque
+from dataclasses import dataclass, field
+from typing import Any
 
-from jarvis.audio.capture import Microfone, MicrofoneIndisponivel
+import numpy as np
+
+from jarvis.audio.bargein import PortaoEco
+from jarvis.audio.capture import Bloco, Microfone, MicrofoneIndisponivel
 from jarvis.audio.devices import DispositivoNaoEncontrado, resolver_dispositivo
 from jarvis.audio.effects import aplicar_efeito, gerar_bipe
 from jarvis.audio.playback import Reprodutor
@@ -26,77 +37,281 @@ from jarvis.audio.tts import (
     TTSComFallback,
     baixar_voz_piper,
 )
-from jarvis.audio.vad import SileroVAD
+from jarvis.audio.vad import TAMANHO_BLOCO, TAXA, SileroVAD
+from jarvis.audio.wakeword import DetectorWakeWord, criar_modelo_openwakeword
 from jarvis.brain.fabrica import criar_llm
+from jarvis.brain.llm import LLMComFallback
 from jarvis.config import PASTA_MODELOS, Config
+from jarvis.core.activation import ComandoAtivacao, detectar_comando_ativacao
 from jarvis.core.assistant import Assistente
 from jarvis.core.hotkeys import Atalhos
 from jarvis.core.metrics import Cronometro
 from jarvis.core.speaker import Falador
-from jarvis.core.state import Estado
+from jarvis.core.state import Ativacao, Estado, MaquinaEstados, TransicaoInvalida
 from jarvis.safety.confirm import eh_confirmacao
 
 log = logging.getLogger(__name__)
+
+# Áudio guardado antes do disparo do barge-in: o começo da sua frase.
+_MS_ANTES_DO_BARGE_IN = 900
+_BLOCOS_RECENTES = int(2.0 * TAXA / TAMANHO_BLOCO)  # ~2 s
 
 
 class ModoVozIndisponivel(Exception):
     """Algo essencial (microfone, alto-falante) falhou; cair para o modo texto."""
 
 
-class SessaoVoz:
-    def __init__(self, cfg: Config, benchmark: bool = False) -> None:
-        self.cfg = cfg
-        self.benchmark = benchmark
-        self.estado = Estado.OCIOSO
-        self._pedido = asyncio.Event()
-        self._encerrar_gravacao = asyncio.Event()
+@dataclass
+class Componentes:
+    microfone: Microfone
+    reprodutor: Reprodutor
+    vad_gravacao: Any
+    vad_barge_in: Any
+    stt: TranscritorWhisper
+    tts: TTSComFallback
+    wake: DetectorWakeWord | None
+    llm: LLMComFallback
 
+
+def criar_componentes(cfg: Config) -> Componentes:
+    try:
+        entrada = resolver_dispositivo(cfg.audio.microfone, "entrada")
+        saida = resolver_dispositivo(cfg.audio.alto_falante, "saida")
+    except DispositivoNaoEncontrado as erro:
+        raise ModoVozIndisponivel(str(erro)) from erro
+
+    wake = None
+    if cfg.wake_word.ativo:
         try:
-            entrada = resolver_dispositivo(cfg.audio.microfone, "entrada")
-            saida = resolver_dispositivo(cfg.audio.alto_falante, "saida")
-        except DispositivoNaoEncontrado as erro:
-            raise ModoVozIndisponivel(str(erro)) from erro
+            modelo = criar_modelo_openwakeword(PASTA_MODELOS / "openwakeword", cfg.wake_word.modelo)
+            wake = DetectorWakeWord(modelo, cfg.wake_word.limiar)
+        except Exception as erro:
+            # Sem wake word o Jarvis continua funcionando pelo atalho.
+            log.warning("Wake word indisponível (%s); use o atalho", erro)
 
-        self.microfone = Microfone(entrada)
-        self.reprodutor = Reprodutor(saida)
-        self.vad = SileroVAD()
-        self.stt = TranscritorWhisper(cfg.stt, PASTA_MODELOS)
-        self.tts = TTSComFallback(
+    return Componentes(
+        microfone=Microfone(entrada),
+        reprodutor=Reprodutor(saida),
+        vad_gravacao=SileroVAD(),
+        vad_barge_in=SileroVAD(),
+        stt=TranscritorWhisper(cfg.stt, PASTA_MODELOS),
+        tts=TTSComFallback(
             cfg.tts, SintetizadorEdge(cfg.tts), SintetizadorPiper(cfg.tts, PASTA_MODELOS)
-        )
-        self.falador = Falador(self.tts, self.reprodutor)
-        self.assistente = Assistente(cfg, criar_llm(cfg), confirmar=self.confirmar_por_voz)
+        ),
+        wake=wake,
+        llm=criar_llm(cfg),
+    )
+
+
+@dataclass
+class Pedido:
+    origem: str  # "atalho", "wake" ou "barge"
+    # Bloco a partir do qual o áudio já interessa (wake word: o que vem depois dela).
+    desde: int | None = None
+    audio_inicial: list[Bloco] = field(default_factory=list)
+
+
+class SessaoVoz:
+    def __init__(self, cfg: Config, comp: Componentes, benchmark: bool = False) -> None:
+        self.cfg = cfg
+        self.comp = comp
+        self.benchmark = benchmark
+        self.maquina = MaquinaEstados()
+        self.microfone = comp.microfone
+        self.reprodutor = comp.reprodutor
+        self.tts = comp.tts
+        self.stt = comp.stt
+        self.falador = Falador(comp.tts, comp.reprodutor)
+        self.assistente = Assistente(cfg, comp.llm, confirmar=self.confirmar_por_voz)
+        b = cfg.barge_in
+        self.portao = PortaoEco(b.margem_db, b.fala_minima_ms, b.limiar_vad, b.piso_rms)
+
+        self._pedidos: asyncio.Queue[Pedido] = asyncio.Queue()
+        self._pedido_pendente = False
+        self._confirmando = False
+        self._encerrar_gravacao = asyncio.Event()
+        self._recentes: deque[Bloco] = deque(maxlen=_BLOCOS_RECENTES)
+        self._estava_falando = False
+        self._tarefa_escuta: asyncio.Task[None] | None = None
+        self._tarefas: set[asyncio.Task[Any]] = set()
         self._bipe = gerar_bipe(self.reprodutor.taxa)
 
-    # ---------- atalho ----------
+    @property
+    def trat(self) -> str:
+        return self.cfg.assistente.tratamento
 
-    def ao_apertar_atalho(self) -> None:
-        if self.estado is Estado.OUVINDO:
+    # ================= estados =================
+
+    def _ir(self, estado: Estado) -> None:
+        try:
+            self.maquina.mudar(estado)
+        except TransicaoInvalida as erro:
+            # Não derruba a sessão por isso, mas deixa rastro para corrigir.
+            log.error("Transição inválida: %s", erro)
+            self.maquina.estado = estado
+
+    def _em_segundo_plano(self, coro: Any) -> None:
+        tarefa = asyncio.create_task(coro)
+        self._tarefas.add(tarefa)
+        tarefa.add_done_callback(self._tarefas.discard)
+
+    # ================= escuta contínua =================
+
+    def _iniciar_escuta(self) -> None:
+        self.microfone.abrir()
+        if self._tarefa_escuta is None or self._tarefa_escuta.done():
+            self._tarefa_escuta = asyncio.create_task(self._escutar())
+
+    def _parar_escuta(self) -> None:
+        if self._tarefa_escuta is not None:
+            self._tarefa_escuta.cancel()
+            self._tarefa_escuta = None
+        self.microfone.fechar()
+
+    async def _escutar(self) -> None:
+        fila = self.microfone.assinar()
+        try:
+            while True:
+                numero, bloco = await fila.get()
+                self._recentes.append((numero, bloco))
+                try:
+                    self.analisar_bloco(numero, bloco)
+                except Exception:
+                    log.exception("Falha ao analisar o áudio")
+        finally:
+            self.microfone.cancelar(fila)
+
+    def analisar_bloco(self, numero: int, bloco: np.ndarray) -> None:
+        """Decide, bloco a bloco, se é hora de ouvir ou de parar de falar."""
+        ativacao = self.maquina.ativacao
+        if ativacao is Ativacao.DESLIGADO:
+            return
+        falando = self.falador.falando and self.maquina.estado is not Estado.OUVINDO
+
+        if falando and not self._estava_falando:
+            self.comp.vad_barge_in.reiniciar()
+            self.portao.reiniciar()
+        self._estava_falando = falando
+
+        wake = self.comp.wake
+        if wake is not None:
+            # Alimenta sempre (o modelo depende do histórico), mas só age quando faz sentido.
+            nota = wake.alimentar(bloco)
+            pode_agir = self.maquina.estado is Estado.OCIOSO or (
+                falando and self.cfg.barge_in.palavra and ativacao is Ativacao.ATIVO
+            )
+            if wake.detectou(nota) and pode_agir and not self._confirmando:
+                wake.reiniciar()
+                log.info("Wake word detectada (nota %.2f)", nota)
+                if falando:
+                    self.falador.interromper()
+                self.pedir(Pedido("wake", desde=numero))
+                return
+
+        if (
+            falando
+            and self.cfg.barge_in.vad
+            and ativacao is Ativacao.ATIVO
+            and not self._confirmando
+        ):
+            prob = self.comp.vad_barge_in.probabilidade(bloco)
+            rms = float(np.sqrt(np.mean(bloco * bloco)))
+            if self.portao.processar(prob, rms, self.reprodutor.energia_recente()):
+                log.info("Barge-in: você falou por cima (ganho do eco %.3f)", self.portao.ganho_eco)
+                self.falador.interromper()
+                blocos = int(_MS_ANTES_DO_BARGE_IN / (TAMANHO_BLOCO / TAXA * 1000))
+                self.pedir(Pedido("barge", audio_inicial=list(self._recentes)[-blocos:]))
+
+    def pedir(self, pedido: Pedido) -> None:
+        if self._pedido_pendente:
+            return
+        self._pedido_pendente = True
+        self._pedidos.put_nowait(pedido)
+
+    # ================= atalhos =================
+
+    def ao_apertar_falar(self) -> None:
+        if self.maquina.ativacao is not Ativacao.ATIVO:
+            _status(f"(descansando; {self.cfg.atalhos.ativacao.upper()} me reativa)")
+            return
+        if self.maquina.estado is Estado.OUVINDO:
             self._encerrar_gravacao.set()
             return
         if self.falador.falando:
             log.info("Fala interrompida pelo atalho")
             self.falador.interromper()
-        self._pedido.set()
+        self.pedir(Pedido("atalho"))
 
-    # ---------- partes do fluxo ----------
+    def ao_apertar_ativacao(self) -> None:
+        if self.maquina.ativacao is Ativacao.ATIVO:
+            self._em_segundo_plano(self.dormir())
+        else:
+            self._em_segundo_plano(self.ativar())
 
-    async def ouvir(self) -> str:
-        """Bipe, grava uma frase e devolve o texto ("" se não entendeu)."""
-        self.estado = Estado.OUVINDO
+    # ================= modos de ativação =================
+
+    async def dormir(self) -> None:
+        self.falador.interromper()
+        self.maquina.mudar_ativacao(Ativacao.DORMINDO)
+        _status("(descansando: diga 'Hey Jarvis, acorda' ou aperte o atalho)")
+        await self.falar_simples(f"Estarei descansando, {self.trat}.")
+
+    async def desligar_escuta(self) -> None:
+        self.falador.interromper()
+        await self.falar_simples(
+            f"Escuta desligada, {self.trat}. Aperte control, alt, K para me chamar de volta."
+        )
+        self.maquina.mudar_ativacao(Ativacao.DESLIGADO)
+        self._parar_escuta()
+        atalho = self.cfg.atalhos.ativacao.upper()
+        _status(f"(escuta desligada: o microfone está fechado; {atalho} reativa)")
+
+    async def ativar(self) -> None:
+        if self.maquina.ativacao is Ativacao.ATIVO:
+            return
+        if self.maquina.ativacao is Ativacao.DESLIGADO:
+            try:
+                self._iniciar_escuta()
+            except MicrofoneIndisponivel as erro:
+                log.error("Não consegui reabrir o microfone: %s", erro)
+                return
+        self.maquina.mudar_ativacao(Ativacao.ATIVO)
+        _status("(ativo)")
+        await self.falar_simples(f"De volta, {self.trat}.")
+
+    # ================= partes do fluxo =================
+
+    async def falar_simples(self, texto: str) -> None:
+        print(f"{self.cfg.assistente.nome}: {texto}")
+        self._ir(Estado.FALANDO)
+        await self.falador.falar(texto)
+        if self.maquina.estado is Estado.FALANDO:
+            self._ir(Estado.OCIOSO)
+
+    async def ouvir(self, pedido: Pedido | None = None) -> str:
+        """Grava uma frase e devolve o texto ("" se não entendeu)."""
+        pedido = pedido or Pedido("interno")
+        self._pedido_pendente = False
+        self._ir(Estado.OUVINDO)
         self._encerrar_gravacao.clear()
-        if self.cfg.audio.bipe:
+        if self.cfg.audio.bipe and pedido.origem != "barge":
+            # Sem esperar o bipe acabar: depois da wake word você já pode estar
+            # falando o comando ("Hey Jarvis, que horas são").
             self.falador.tocar_efeito(self._bipe)
-            await self.reprodutor.aguardar()  # o bipe não pode vazar para a gravação
+        inicial = list(pedido.audio_inicial)
+        if pedido.desde is not None:
+            inicial = [(n, b) for n, b in self._recentes if n > pedido.desde]
         _status("Ouvindo...")
-        audio = await self.microfone.gravar_frase(self.vad, self.cfg.vad, self._encerrar_gravacao)
-        self.estado = Estado.PENSANDO
+        audio = await self.microfone.gravar_frase(
+            self.comp.vad_gravacao, self.cfg.vad, self._encerrar_gravacao, inicial
+        )
+        self._ir(Estado.PENSANDO)
         if audio is None:
             return ""
         crono = Cronometro()
         texto = await self.stt.transcrever(audio)
         crono.marcar("stt")
-        duracao = audio.size / 16_000
+        duracao = audio.size / TAXA
         log.info("STT: %.1f s de áudio em %s", duracao, crono.resumo())
         if self.benchmark:
             print(f"  [tempos] fala={duracao:.1f}s stt={crono.marcas['stt']:.0f}ms")
@@ -104,37 +319,76 @@ class SessaoVoz:
 
     async def confirmar_por_voz(self, pergunta: str) -> bool:
         """Pergunta em voz alta e só aceita um "sim" explícito."""
-        # Roda no meio de uma resposta (dentro de uma tool), então não usa o
-        # falar_stream: toca a pergunta direto depois do que já está na fila.
-        await self.reprodutor.aguardar()
-        print(f"\n{self.cfg.assistente.nome}: {pergunta}")
-        self.reprodutor.enfileirar(await self.tts.sintetizar(pergunta))
-        await self.reprodutor.aguardar()
-        resposta = await self.ouvir()
-        print(f"Você: {resposta or '(nada)'}")
-        return eh_confirmacao(resposta)
+        self._confirmando = True
+        try:
+            # Roda no meio de uma resposta (dentro de uma tool): toca a pergunta
+            # depois do que já está na fila, sem usar o falar_stream.
+            await self.reprodutor.aguardar()
+            print(f"\n{self.cfg.assistente.nome}: {pergunta}")
+            self.reprodutor.enfileirar(await self.tts.sintetizar(pergunta))
+            await self.reprodutor.aguardar()
+            resposta = await self.ouvir()
+            print(f"Você: {resposta or '(nada)'}")
+            return eh_confirmacao(resposta)
+        finally:
+            self._confirmando = False
 
     async def responder(self, texto: str) -> None:
         crono = Cronometro()
-        nome = self.cfg.assistente.nome
-        print(f"{nome}: ", end="", flush=True)
-        self.estado = Estado.FALANDO
+        print(f"{self.cfg.assistente.nome}: ", end="", flush=True)
+
+        def primeiro_audio() -> None:
+            crono.marcar("primeiro_audio")
+            self._ir(Estado.FALANDO)
+
         await self.falador.falar_stream(
             self.assistente.responder(texto),
             ao_texto=lambda pedaco: print(pedaco, end="", flush=True),
-            ao_primeiro_audio=lambda: crono.marcar("primeiro_audio"),
+            ao_primeiro_audio=primeiro_audio,
         )
         print()
         crono.marcar("total")
-        self.estado = Estado.OCIOSO
+        if self.maquina.estado is not Estado.OUVINDO:
+            self._ir(Estado.OCIOSO)
         if self.benchmark:
             llm = self.assistente.ultimo_cronometro
             print(f"  [tempos] {llm.resumo() if llm else ''} | voz: {crono.resumo()}")
 
-    # ---------- ciclo principal ----------
+    async def atender(self, pedido: Pedido) -> None:
+        """Um ciclo completo: ouvir → decidir → responder."""
+        if self.maquina.ativacao is Ativacao.DESLIGADO:
+            self._pedido_pendente = False
+            return
+        dormindo = self.maquina.ativacao is Ativacao.DORMINDO
+        texto = await self.ouvir(pedido)
+        comando = detectar_comando_ativacao(texto, self.cfg.assistente.nome)
 
-    async def executar(self) -> None:
-        loop = asyncio.get_running_loop()
+        if dormindo:
+            # Dormindo, só "acorda" vale; o resto é ignorado em silêncio.
+            self._ir(Estado.OCIOSO)
+            if comando is ComandoAtivacao.ACORDAR:
+                await self.ativar()
+            else:
+                log.info("Ignorado (descansando): %r", texto)
+            return
+
+        if not texto:
+            _status("(não entendi)")
+            await self.falar_simples(f"Não entendi, {self.trat}. Pode repetir?")
+            return
+        print(f"Você: {texto}")
+        if comando is ComandoAtivacao.DORMIR:
+            await self.dormir()
+        elif comando is ComandoAtivacao.DESLIGAR_ESCUTA:
+            await self.desligar_escuta()
+        elif comando is ComandoAtivacao.ACORDAR:
+            await self.falar_simples(f"Já estou aqui, {self.trat}.")
+        else:
+            await self.responder(texto)
+
+    # ================= ciclo principal =================
+
+    async def preparar(self) -> None:
         try:
             self.microfone.testar()
             self.reprodutor.iniciar()
@@ -142,37 +396,50 @@ class SessaoVoz:
             raise ModoVozIndisponivel(f"Microfone indisponível: {erro}") from erro
         except Exception as erro:
             raise ModoVozIndisponivel(f"Alto-falante indisponível: {erro}") from erro
+        if not self.stt.carregado:
+            _status("Carregando o reconhecimento de voz (na primeira vez baixa ~480 MB)...")
+        await self.stt.carregar_async()
+        # Primeira chamada do scipy custa ~150 ms (filtros e cache); paga agora.
+        aplicar_efeito(self._bipe, self.reprodutor.taxa, self.cfg.tts.efeito)
+        if not self.tts.offline.disponivel():
+            # A voz offline só é usada sem internet; baixa em segundo plano.
+            self._em_segundo_plano(self._baixar_voz_offline())
 
-        atalhos = Atalhos(loop)
+    async def executar(self) -> None:
+        atalhos = Atalhos(asyncio.get_running_loop())
         try:
-            if not self.stt.carregado:
-                _status("Carregando o reconhecimento de voz (na primeira vez baixa ~480 MB)...")
-            await self.stt.carregar_async()
-            # Primeira chamada do scipy custa ~150 ms (filtros e cache); paga agora.
-            aplicar_efeito(self._bipe, self.reprodutor.taxa, self.cfg.tts.efeito)
-            if not self.tts.offline.disponivel():
-                # A voz offline só é usada sem internet; baixa em segundo plano.
-                self._baixando = asyncio.create_task(self._baixar_voz_offline())
-            atalhos.registrar(self.cfg.atalhos.falar, self.ao_apertar_atalho)
+            await self.preparar()
+            atalhos.registrar(self.cfg.atalhos.falar, self.ao_apertar_falar)
+            atalhos.registrar(self.cfg.atalhos.ativacao, self.ao_apertar_ativacao)
+            atalhos.iniciar()
+            self._iniciar_escuta()
 
-            trat = self.cfg.assistente.tratamento
-            print(f"\nModo voz ativo. Aperte {self.cfg.atalhos.falar.upper()} e fale.")
-            print("Ctrl+C neste terminal encerra.\n")
-            await self.falador.falar(f"Às suas ordens, {trat}.")
+            falar = self.cfg.atalhos.falar.upper()
+            print("\nModo voz ativo.")
+            if self.comp.wake is not None:
+                print(f"  Diga 'Hey Jarvis' ou aperte {falar} e fale.")
+            else:
+                print(f"  Aperte {falar} e fale (wake word indisponível; veja o log).")
+            print(f"  {self.cfg.atalhos.ativacao.upper()}: descansar / reativar.")
+            print("  Ctrl+C neste terminal encerra.\n")
+            await self.falar_simples(f"Às suas ordens, {self.trat}.")
 
             while True:
-                await self._pedido.wait()
-                self._pedido.clear()
-                texto = await self.ouvir()
-                if not texto:
-                    _status("(não entendi)")
-                    await self.falador.falar(f"Não entendi, {trat}. Pode repetir?")
-                    continue
-                print(f"Você: {texto}")
-                await self.responder(texto)
+                pedido = await self._pedidos.get()
+                try:
+                    await self.atender(pedido)
+                except Exception:
+                    log.exception("Falha ao atender o pedido")
+                    self._pedido_pendente = False
+                    self.maquina.estado = Estado.OCIOSO
+                    with contextlib.suppress(Exception):
+                        await self.falar_simples(f"Desculpe, {self.trat}, algo deu errado.")
         finally:
             atalhos.remover_todos()
             self.falador.interromper()
+            self._parar_escuta()
+            for tarefa in list(self._tarefas):
+                tarefa.cancel()
             self.reprodutor.fechar()
 
     async def _baixar_voz_offline(self) -> None:
@@ -181,6 +448,32 @@ class SessaoVoz:
             log.info("Voz offline baixada: %s", self.cfg.tts.voz_offline)
         except Exception as erro:
             log.warning("Não consegui baixar a voz offline: %s", type(erro).__name__)
+
+
+async def testar_wake_word(cfg: Config, segundos: float = 60.0) -> None:
+    """Mostra a nota da wake word ao vivo, para calibrar o limiar com a sua voz."""
+    entrada = resolver_dispositivo(cfg.audio.microfone, "entrada")
+    modelo = criar_modelo_openwakeword(PASTA_MODELOS / "openwakeword", cfg.wake_word.modelo)
+    detector = DetectorWakeWord(modelo, cfg.wake_word.limiar)
+    microfone = Microfone(entrada)
+    microfone.abrir()
+    fila = microfone.assinar()
+    print(f"Diga 'Hey Jarvis' algumas vezes (limiar atual: {cfg.wake_word.limiar}).")
+    print(f"Mostrando por {segundos:.0f} s. Ctrl+C encerra.\n")
+    maior = 0.0
+    fim = asyncio.get_running_loop().time() + segundos
+    try:
+        while asyncio.get_running_loop().time() < fim:
+            _, bloco = await fila.get()
+            nota = detector.alimentar(bloco)
+            if nota >= 0.05:
+                maior = max(maior, nota)
+                barra = "#" * int(nota * 40)
+                marca = "  <-- ATIVARIA" if detector.detectou(nota) else ""
+                print(f"  {nota:4.2f} {barra}{marca}")
+    finally:
+        microfone.fechar()
+    print(f"\nMaior nota: {maior:.2f}. Se nunca passou do limiar, diminua wake_word.limiar.")
 
 
 def _status(texto: str) -> None:

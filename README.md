@@ -4,9 +4,10 @@ Assistente pessoal para Windows que conversa em português, abre programas e sit
 controla o sistema e joga de forma básica. "Jarvis" é só o nome do assistente:
 o projeto não usa marcas, falas, vozes ou sons de nenhum personagem ou franquia.
 
-> **Estado atual: Fase 2.** Conversa por voz com push-to-talk (`Ctrl+Alt+J`) ou por texto,
-> com LLM em streaming, ferramentas (hora, data, abrir site, pesquisar) e fallback automático
-> entre provedores de LLM e de voz. Wake word, skills de sistema, jogos e interface chegam nas
+> **Estado atual: Fase 3.** Conversa por voz com wake word ("Hey Jarvis") ou push-to-talk
+> (`Ctrl+Alt+J`), interrupção falando por cima (barge-in), modos ativo/descansando/escuta
+> desligada, LLM em streaming com ferramentas (hora, data, abrir site, pesquisar) e fallback
+> automático entre provedores de LLM e de voz. Skills de sistema, jogos e interface chegam nas
 > próximas fases.
 
 ## Requisitos
@@ -48,14 +49,49 @@ uv run python -m jarvis --texto      # pelo terminal
 
 ### Modo voz
 
-1. Aperte **`Ctrl+Alt+J`** (funciona com qualquer janela em foco). Um bipe curto avisa
-   que ele está ouvindo.
+1. Diga **"Hey Jarvis"** ou aperte **`Ctrl+Alt+J`** (funciona com qualquer janela em foco).
+   Um bipe curto avisa que ele está ouvindo. Dá para emendar: "Hey Jarvis... que horas são?"
+   (uma pausa curta depois do "Jarvis" ajuda).
 2. Fale normalmente. Ele para de ouvir sozinho quando você fica ~0,8 s em silêncio
    (ou aperte o atalho de novo para encerrar na hora).
 3. Ele responde falando, frase por frase, enquanto ainda está pensando no resto.
-4. Apertar o atalho **enquanto ele fala** interrompe a fala e já começa a ouvir.
+4. Para interromper enquanto ele fala: **fale por cima**, diga **"Hey Jarvis"** ou aperte
+   **`Ctrl+Alt+J`**. Ele cala e já começa a ouvir o que você está dizendo.
 
 Sem microfone (ou com o microfone ocupado), o Jarvis avisa e abre o modo texto.
+
+### Ativo, descansando e escuta desligada
+
+| Modo | O que ele ouve | Como entrar | Como sair |
+|---|---|---|---|
+| **Ativo** | "Hey Jarvis" e o atalho | — | — |
+| **Descansando** | só "Hey Jarvis, acorda" (o resto é ignorado, nada vai para a nuvem) | "Jarvis, pode descansar" ou `Ctrl+Alt+K` | "Hey Jarvis, acorda" ou `Ctrl+Alt+K` |
+| **Escuta desligada** | nada: o microfone fica **fechado** | "Jarvis, desligar escuta" | só `Ctrl+Alt+K` (o microfone está fechado, então voz não tem como funcionar) |
+
+### Wake word: calibrando com a sua voz
+
+O modelo "hey jarvis" do openWakeWord é gratuito e roda local, mas foi treinado em inglês.
+Com vozes sintéticas em português a nota variou de 0,01 a 1,00 conforme a voz, então vale
+calibrar com a sua:
+
+```powershell
+uv run python -m jarvis --testar-wake-word
+```
+
+Diga "Hey Jarvis" algumas vezes e veja as notas. Se ficarem abaixo do `wake_word.limiar`
+(padrão 0,5), diminua o limiar no config.yaml (ex.: 0,35). Se ele ativar sozinho com
+conversa normal, aumente. Pronunciar "rêi djárvis", à inglesa, costuma dar notas mais altas.
+
+### Interromper falando por cima (barge-in) e o eco
+
+Com alto-falantes, o microfone também capta a voz do próprio Jarvis, e o detector de voz não
+sabe diferenciar a voz dele da sua. Para ele não se interromper sozinho, existe um "portão de
+eco": no começo da sessão ele aprende quanto do próprio som volta pelo microfone, e depois só
+aceita interrupção quando há voz bem acima desse eco (`barge_in.margem_db`). Com fone de ouvido
+o eco é praticamente zero, e qualquer fala sua interrompe.
+
+Se mesmo assim ele se interromper sozinho (caixas muito altas, microfone colado nelas),
+desligue `barge_in.vad` e use a wake word ou o atalho para interromper.
 
 Tempos medidos nesta máquina (i5-12400, sem GPU NVIDIA):
 
@@ -77,7 +113,8 @@ zere os valores para ouvir a voz pura. Sem internet, a voz passa para o Piper
 
 | Opção | O que faz |
 |---|---|
-| `--voz` | conversa por voz (push-to-talk) |
+| `--voz` | conversa por voz (wake word e push-to-talk) |
+| `--testar-wake-word` | mostra ao vivo a nota do "Hey Jarvis", para calibrar |
 | `--texto` | conversa pelo terminal (padrão) |
 | `--listar-dispositivos` | lista microfones e alto-falantes |
 | `--baixar-modelos` | baixa o Whisper e a voz offline |
@@ -175,7 +212,7 @@ Regras:
 |---|---|
 | O texto que você digita/fala e as respostas | o provedor de LLM em uso (Groq ou Google). Com o Ollama, fica tudo local. |
 | O texto das respostas faladas | o serviço de voz da Microsoft (edge-tts). Sem internet, o Piper fala localmente. |
-| O áudio do microfone | **fica no PC**: o reconhecimento (Whisper) e a detecção de voz rodam localmente. Nada é gravado em disco. |
+| O áudio do microfone | **fica no PC**: wake word, detecção de voz e reconhecimento (Whisper) rodam localmente. Nada é gravado em disco. No modo ativo e no descansando o microfone fica aberto o tempo todo, mas o áudio só é transcrito depois do "Hey Jarvis" ou do atalho. |
 | Transcrições em log | só se `log.gravar_transcricoes: true` (padrão: desligado) |
 
 Atenção: no plano gratuito do Gemini, o Google pode usar o conteúdo enviado para melhorar
@@ -196,7 +233,10 @@ uv run ruff format .
 | "Cérebro: nenhum" | coloque uma chave no `.env` ou instale e abra o Ollama |
 | "Estou sem acesso ao meu raciocínio" | veja `logs/jarvis.log`; geralmente é chave errada, limite gratuito ou Ollama fechado |
 | Ollama lento | confira com `ollama ps` se o modelo está na GPU; se estiver em "CPU", atualize o driver da AMD |
-| O atalho não faz nada | se a janela em foco estiver rodando como administrador, o Windows não repassa as teclas; clique em outra janela. Antivírus às vezes bloqueia o hook de teclado |
+| O atalho não faz nada | veja no log se apareceu "Não consegui registrar": outro programa já usa a combinação; troque em `atalhos`. Se a janela em foco roda como administrador, o Windows não repassa o atalho |
+| "Hey Jarvis" não ativa | rode `--testar-wake-word` e ajuste `wake_word.limiar` |
+| Ele se interrompe sozinho enquanto fala | aumente `barge_in.margem_db` (ex.: 10) ou desligue `barge_in.vad` |
+| Não consigo interromper falando por cima | diminua `barge_in.margem_db` (ex.: 3) ou fale mais perto do microfone |
 | Ele não me ouve / ouve o microfone errado | rode `--listar-dispositivos` e coloque parte do nome certo em `audio.microfone`. Confira também Configurações → Privacidade → Microfone → "Permitir que aplicativos da área de trabalho acessem o microfone" |
 | Ele corta minha frase no meio | aumente `vad.silencio_fim_ms` (ex.: 1000) |
 | Demora para perceber que parei de falar | diminua `vad.silencio_fim_ms` (ex.: 600) |
