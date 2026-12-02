@@ -1,7 +1,7 @@
-// Estado do Spike CODE: projeto aberto, árvore, abas, propostas e anexos do chat.
+// Estado do Zeus CODE: projeto aberto, árvore, abas, propostas e anexos do chat.
 import { useCallback, useEffect, useState } from "react";
 import { apiCode, ErroApi } from "../api/cliente";
-import type { ItemArvore, ModoCode, Proposta, Workspace } from "../api/tipos";
+import type { EstadoConexao, ItemArvore, ModoCode, Proposta, Workspace } from "../api/tipos";
 
 export interface Aba {
   caminho: string;
@@ -18,9 +18,15 @@ export interface ConflitoSalvar {
 
 type Avisar = (tipo: "sucesso" | "info" | "aviso" | "erro", texto: string) => void;
 
-const CHAVE_ULTIMO = "spike.code.ultimo";
+export const CHAVE_ULTIMO = "spike.code.ultimo";
 
-export function useCodigo(avisar: Avisar) {
+/** Arquivos com edições não salvas que uma ação está prestes a descartar. */
+export interface PedidoDescarte {
+  caminhos: string[];
+  continuar: () => void;
+}
+
+export function useCodigo(avisar: Avisar, conexao: EstadoConexao, modoPadrao: ModoCode) {
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [abrindo, setAbrindo] = useState(false);
   const [arvore, setArvore] = useState<Record<string, ItemArvore[]>>({});
@@ -29,10 +35,33 @@ export function useCodigo(avisar: Avisar) {
   const [ativa, setAtiva] = useState<string | null>(null);
   const [propostas, setPropostas] = useState<Proposta[]>([]);
   const [anexos, setAnexos] = useState<string[]>([]);
-  const [modo, setModo] = useState<ModoCode>(() => (localStorage.getItem("spike.code.modo") as ModoCode) || "assistido");
+  const [modo, setModo] = useState<ModoCode>(modoPadrao);
   const [conflito, setConflito] = useState<ConflitoSalvar | null>(null);
 
-  useEffect(() => localStorage.setItem("spike.code.modo", modo), [modo]);
+  useEffect(() => setModo(modoPadrao), [modoPadrao]);
+  const [descarte, setDescarte] = useState<PedidoDescarte | null>(null);
+
+  // Fechar o app com arquivo não salvo pergunta antes (o Electron mostra o diálogo).
+  const temSuja = abas.some((a) => a.conteudo !== a.salvo);
+  useEffect(() => {
+    if (!temSuja) return;
+    const segurar = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", segurar);
+    return () => window.removeEventListener("beforeunload", segurar);
+  }, [temSuja]);
+
+  /** Roda `acao` na hora se nada se perde; senão pergunta antes. */
+  const semPerder = useCallback((lista: Aba[], acao: () => void) => {
+    const caminhos = lista.filter((a) => a.conteudo !== a.salvo).map((a) => a.caminho);
+    if (caminhos.length === 0) acao();
+    else setDescarte({ caminhos, continuar: acao });
+  }, []);
+
+  // O cérebro reiniciou sozinho: reabre a pasta no servidor sem mexer nas abas.
+  const raiz = workspace?.raiz;
+  useEffect(() => {
+    if (conexao === "conectado" && raiz) apiCode.abrir(raiz).catch(() => undefined);
+  }, [conexao, raiz]);
 
   const falhou = useCallback(
     (acao: string, erro: unknown) => avisar("erro", `${acao}: ${(erro as Error).message}`),
@@ -74,7 +103,7 @@ export function useCodigo(avisar: Avisar) {
     [carregarPasta, falhou],
   );
 
-  // Reabre o último projeto ao entrar no Spike CODE.
+  // Reabre o último projeto ao entrar no Zeus CODE.
   useEffect(() => {
     const ultimo = localStorage.getItem(CHAVE_ULTIMO);
     if (ultimo && !workspace) void abrirProjeto(ultimo);
@@ -197,6 +226,12 @@ export function useCodigo(avisar: Avisar) {
   const decidirProposta = useCallback(
     async (id: number, acao: "aceitar" | "rejeitar") => {
       if (!workspace) return;
+      const alvo = propostas.find((p) => p.id === id);
+      const aba = abas.find((a) => a.caminho === alvo?.caminho);
+      if (acao === "aceitar" && aba && aba.conteudo !== aba.salvo) {
+        avisar("aviso", `${aba.caminho} tem edições suas não salvas. Salve ou descarte antes de aceitar.`);
+        return;
+      }
       try {
         const p = await apiCode.decidir(workspace.id, id, acao);
         await atualizarPropostas();
@@ -213,7 +248,7 @@ export function useCodigo(avisar: Avisar) {
         falhou("Não consegui decidir a proposta", erro);
       }
     },
-    [workspace, abas, atualizarPropostas, recarregarDoDisco, recarregarPai, avisar, falhou],
+    [workspace, abas, propostas, atualizarPropostas, recarregarDoDisco, recarregarPai, avisar, falhou],
   );
 
   const alternarAnexo = useCallback((caminho: string) => {
@@ -235,17 +270,26 @@ export function useCodigo(avisar: Avisar) {
     conflito,
     setModo,
     setAtiva,
-    abrirProjeto,
-    fecharProjeto: () => {
-      localStorage.removeItem(CHAVE_ULTIMO);
-      setWorkspace(null);
-    },
+    descarte,
+    fecharDescarte: () => setDescarte(null),
+    abrirProjeto: (caminho: string) => semPerder(abas, () => void abrirProjeto(caminho)),
+    fecharProjeto: () =>
+      semPerder(abas, () => {
+        localStorage.removeItem(CHAVE_ULTIMO);
+        setAbas([]);
+        setWorkspace(null);
+      }),
     alternarPasta,
     carregarPasta,
     recarregarPai,
     abrirArquivo,
     editar,
     fecharAba,
+    pedirFecharAba: (caminho: string) =>
+      semPerder(
+        abas.filter((a) => a.caminho === caminho),
+        () => fecharAba(caminho),
+      ),
     salvar,
     recarregarDoDisco,
     fecharConflito: () => setConflito(null),

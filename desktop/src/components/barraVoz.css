@@ -1,0 +1,74 @@
+.barra-voz {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  min-height: 44px;
+  padding: 4px var(--esp-4);
+  background: var(--cor-superficie);
+  border-bottom: 1px solid var(--cor-borda);
+  font-size: var(--texto-sm);
+}
+.barra-voz strong {
+  flex-shrink: 0;
+  font-weight: 600;
+}
+.barra-voz-texto {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  display: flex;
+  gap: var(--esp-3);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.barra-voz-texto span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.barra-voz-texto .voce,
+.barra-voz-texto .nota {
+  color: var(--cor-texto-2);
+}
+.barra-voz-texto .voce {
+  flex-shrink: 0;
+  max-width: 45%;
+}
+.barra-voz.erro {
+  background: var(--cor-perigo-suave);
+}
+.barra-voz.erro > svg {
+  flex-shrink: 0;
+  color: var(--cor-perigo);
+}
+.barra-voz.erro .barra-voz-texto {
+  white-space: normal;
+}
+.barra-voz [data-dica]:hover::after,
+.barra-voz [data-dica]:focus-visible::after {
+  left: auto;
+  right: 0;
+  transform: none;
+}
+.orbe {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--cor-primaria), var(--cor-ia));
+}
+.orbe.parada {
+  background: var(--cor-borda);
+}
+.orbe.ouvindo,
+.orbe.falando {
+  animation: orbe 900ms ease-in-out infinite;
+}
+.orbe.pensando {
+  animation: orbe 1600ms ease-in-out infinite;
+}
+@keyframes orbe {
+  50% {
+    transform: scale(1.35);
+    box-shadow: 0 0 0 6px var(--cor-ia-suave);
+  }
+}

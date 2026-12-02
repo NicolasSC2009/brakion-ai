@@ -6,12 +6,13 @@ import { useEffect, useRef, useState } from "react";
 import { apiCode, token } from "../api/cliente";
 import type { Shell } from "../api/tipos";
 import { BotaoIcone } from "../components/ui";
+import { usePrefs } from "../lib/prefs";
 
 /** Terminal de verdade (PowerShell/CMD) na pasta do projeto. Quem digita é você. */
 export function Terminal({ workspaceId }: { workspaceId: string }) {
   const caixa = useRef<HTMLDivElement>(null);
   const [shells, setShells] = useState<Shell[]>([]);
-  const [shell, setShell] = useState(() => localStorage.getItem("spike.code.shell") || "powershell");
+  const [shell, setShell] = useState<string>(usePrefs().code_shell);
   const [sessao, setSessao] = useState(0); // muda para reiniciar
   const [situacao, setSituacao] = useState("Conectando…");
 
@@ -20,7 +21,6 @@ export function Terminal({ workspaceId }: { workspaceId: string }) {
   }, []);
 
   useEffect(() => {
-    localStorage.setItem("spike.code.shell", shell);
     if (!caixa.current) return;
     const termo = new XTerm({
       fontFamily: "Cascadia Code, JetBrains Mono, Consolas, monospace",

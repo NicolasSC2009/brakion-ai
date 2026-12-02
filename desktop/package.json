@@ -1,8 +1,8 @@
 {
-  "name": "spike-ai",
-  "productName": "Spike.AI",
+  "name": "zeus-ai",
+  "productName": "Zeus.AI",
   "version": "0.1.0",
-  "description": "Spike.AI: a interface desktop da IA pessoal (o cérebro é o Jarvis em Python).",
+  "description": "Zeus.AI: a interface desktop da IA pessoal (o cérebro é o Jarvis em Python).",
   "private": true,
   "type": "module",
   "main": "electron/main.cjs",

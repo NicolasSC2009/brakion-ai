@@ -33,7 +33,7 @@ export function Memoria({ avisar }: { avisar: (tipo: "sucesso" | "erro", texto: 
             <Brain size={22} /> Memória
           </h1>
           <p>
-            O que o Spike sabe sobre você e usa em todas as conversas, por voz ou aqui. É a mesma memória
+            O que o Zeus sabe sobre você e usa em todas as conversas, por voz ou aqui. É a mesma memória
             de quando você diz "lembra que…". O histórico das conversas fica à parte, na barra lateral.
           </p>
         </header>
@@ -125,7 +125,7 @@ export function Memoria({ avisar }: { avisar: (tipo: "sucesso" | "erro", texto: 
             </>
           }
         >
-          <p>"{esquecer.texto}" sai da memória do Spike, também na voz.</p>
+          <p>"{esquecer.texto}" sai da memória do Zeus, também na voz.</p>
         </Modal>
       )}
     </div>

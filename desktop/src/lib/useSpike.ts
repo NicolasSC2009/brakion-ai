@@ -2,8 +2,8 @@
 // Tudo que aparece na tela vem de eventos reais do servidor; nada é simulado.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ConexaoChat } from "../api/chat";
-import { api, ErroApi } from "../api/cliente";
-import type { Conversa, EstadoConexao, EventoChat, Ferramenta, Mensagem, Saude } from "../api/tipos";
+import { api, ErroApi, type MudancaConversa } from "../api/cliente";
+import type { Conversa, EstadoConexao, EventoChat, Ferramenta, Mensagem, Projeto, Saude } from "../api/tipos";
 
 export interface Geracao {
   conversaId: number | null;
@@ -42,6 +42,8 @@ export function useSpike() {
   const [confirmacao, setConfirmacao] = useState<PedidoConfirmacao | null>(null);
   const [avisos, setAvisos] = useState<Aviso[]>([]);
   const ativaRef = useRef<number | null>(null);
+  // Projeto em que a próxima conversa nova vai nascer (null = nenhum).
+  const [projetoNovo, setProjetoNovo] = useState<Projeto | null>(null);
   const geracaoRef = useRef<Geracao | null>(null);
   ativaRef.current = ativa;
   geracaoRef.current = geracao;
@@ -179,6 +181,7 @@ export function useSpike() {
     async (id: number) => {
       setAtiva(id);
       ativaRef.current = id;
+      setProjetoNovo(null);
       setCarregando(true);
       try {
         setMensagens(await api.mensagens(id));
@@ -192,7 +195,8 @@ export function useSpike() {
     [falhou],
   );
 
-  const novaConversa = useCallback(() => {
+  const novaConversa = useCallback((projeto: Projeto | null = null) => {
+    setProjetoNovo(projeto);
     setAtiva(null);
     ativaRef.current = null;
     setMensagens([]);
@@ -202,7 +206,12 @@ export function useSpike() {
     (texto: string): boolean => {
       const limpo = texto.trim();
       if (!limpo || geracaoRef.current) return false;
-      const ok = conexao.enviar({ tipo: "enviar", conversa_id: ativaRef.current, texto: limpo });
+      const ok = conexao.enviar({
+        tipo: "enviar",
+        conversa_id: ativaRef.current,
+        texto: limpo,
+        ...(ativaRef.current === null && projetoNovo ? { projeto_id: projetoNovo.id } : {}),
+      });
       if (!ok) {
         avisar("erro", "Sem conexão com o cérebro agora. Tente de novo em alguns segundos.");
         return false;
@@ -212,7 +221,7 @@ export function useSpike() {
       setGeracao(g);
       return true;
     },
-    [conexao, avisar],
+    [conexao, avisar, projetoNovo],
   );
 
   const cancelar = useCallback(() => conexao.enviar({ tipo: "cancelar" }), [conexao]);
@@ -228,7 +237,7 @@ export function useSpike() {
   );
 
   const mudarConversa = useCallback(
-    async (id: number, mudanca: Partial<Pick<Conversa, "titulo" | "fixada" | "arquivada">>) => {
+    async (id: number, mudanca: MudancaConversa) => {
       try {
         const conversa = await api.mudarConversa(id, mudanca);
         if (conversa.arquivada) {
@@ -270,6 +279,9 @@ export function useSpike() {
     geracao,
     confirmacao,
     avisos,
+    projetoNovo,
+    upsertConversa,
+    recarregarConversas,
     abrir,
     novaConversa,
     enviar,

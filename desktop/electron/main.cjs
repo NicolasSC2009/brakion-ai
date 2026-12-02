@@ -1,19 +1,31 @@
-// Processo principal do Spike.AI (Electron).
+// Processo principal do Zeus.AI (Electron).
 // Sobe o cérebro (python -m jarvis --servidor), espera ele anunciar porta e token, e
 // abre a interface servida por ele. Ao fechar, encerra o servidor (sem processos órfãos).
 const { app, BrowserWindow, dialog, ipcMain, shell } = require("electron");
 const { spawn, execFileSync } = require("node:child_process");
+const { randomBytes } = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 
 const RAIZ = process.env.SPIKE_RAIZ || path.resolve(__dirname, "..", "..");
 const PYTHON = path.join(RAIZ, ".venv", "Scripts", "python.exe");
 const TEMPO_LIMITE_MS = 90_000;
+// Porta fixa: o que a interface lembra (último projeto, tamanhos) é por endereço. Se
+// estiver ocupada, o servidor usa outra e só essa lembrança não aparece.
+const PORTA = 47615;
+// Mesmo token enquanto o app estiver aberto: se o cérebro reiniciar, a tela reconecta.
+const TOKEN = randomBytes(32).toString("base64url");
+const MAX_REINICIOS = 2; // por minuto
+
+app.setName("Zeus.AI");
+// A pasta continua a mesma de antes da troca de nome: nada do que estava guardado se perde.
+app.setPath("userData", path.join(app.getPath("appData"), "Spike.AI"));
 
 let janela = null;
 let servidor = null; // { processo, porta, token }
 let saindo = false;
 let ultimoErro = "";
+let reinicios = []; // horários em que o cérebro caiu e foi religado
 
 // ------------------------------------------------------------------ instância única
 
@@ -63,7 +75,7 @@ function paginaDeEstado(titulo, detalhe, comBotao) {
   button{-webkit-app-region:no-drag;margin-top:20px;height:36px;padding:0 18px;border:0;border-radius:10px;background:#6366F1;color:#fff;font-size:14px;cursor:pointer}
   code{color:#F87171;font-size:12px}
 </style></head><body><div class="c">
-<svg width="44" height="44" viewBox="0 0 32 32"><defs><linearGradient id="g" x1="4" y1="28" x2="28" y2="4" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#6366F1"/><stop offset="1" stop-color="#38BDF8"/></linearGradient></defs><path d="M17.6 2.5 6.4 18.2a1 1 0 0 0 .8 1.6h6.6l-2.3 9.2a.6.6 0 0 0 1.1.5l12.6-16.3a1 1 0 0 0-.8-1.6h-6.9l1.8-8.6a.6.6 0 0 0-1.1-.5Z" fill="url(#g)"/></svg>
+<svg width="44" height="44" viewBox="0 0 32 32"><defs><linearGradient id="g" x1="6" y1="29" x2="27" y2="4" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#6366F1"/><stop offset="1" stop-color="#38BDF8"/></linearGradient></defs><path d="M6.5 4.5H26V8.2L19.4 13.9H24L12.9 23.4H25.8L23.6 27.7H6V24.1L12.6 18H8.2L19 8.8H6.5Z" fill="url(#g)" stroke="url(#g)" stroke-width="1.4" stroke-linejoin="round"/></svg>
 <h1>${titulo}</h1>
 ${comBotao ? `<p>${detalhe}</p><button onclick="window.spike.tentarDeNovo()">Tentar de novo</button>` : `<div class="pontos"><i></i><i></i><i></i></div><p style="margin-top:14px">${detalhe}</p>`}
 </div></body></html>`;
@@ -86,7 +98,7 @@ function criarJanela() {
     frame: false,
     show: false,
     backgroundColor: "#0B0F17",
-    title: "Spike.AI",
+    title: "Zeus.AI",
     ...(fs.existsSync(path.join(__dirname, "icone.png")) ? { icon: path.join(__dirname, "icone.png") } : {}),
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
@@ -106,6 +118,20 @@ function criarJanela() {
   janela.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   janela.webContents.on("will-navigate", (evento, url) => {
     if (!servidor || !url.startsWith(`http://127.0.0.1:${servidor.porta}/`)) evento.preventDefault();
+  });
+
+  // Arquivo não salvo no Zeus CODE: pergunta antes de fechar.
+  janela.webContents.on("will-prevent-unload", (evento) => {
+    const escolha = dialog.showMessageBoxSync(janela, {
+      type: "warning",
+      title: "Zeus.AI",
+      message: "Há arquivos não salvos no Zeus CODE.",
+      detail: "Se sair agora, essas edições se perdem.",
+      buttons: ["Voltar", "Sair sem salvar"],
+      defaultId: 0,
+      cancelId: 0,
+    });
+    if (escolha === 1) evento.preventDefault();
   });
 
   if (process.env.SPIKE_AUTOTESTE) {
@@ -146,7 +172,7 @@ function criarJanela() {
       }, Number(process.env.SPIKE_CAPTURA_ESPERA_MS || 2500));
     });
   }
-  janela.loadURL(paginaDeEstado("Spike.AI", "Ligando o cérebro…", false));
+  janela.loadURL(paginaDeEstado("Zeus.AI", "Ligando o cérebro…", false));
 }
 
 // ------------------------------------------------------------------ servidor (cérebro)
@@ -157,10 +183,10 @@ function iniciarServidor() {
       reject(new Error(`Não achei o Python do Jarvis em:\n${PYTHON}\n\nRode "uv sync" na pasta do projeto.`));
       return;
     }
-    const processo = spawn(PYTHON, ["-m", "jarvis", "--servidor"], {
+    const processo = spawn(PYTHON, ["-m", "jarvis", "--servidor", "--porta", String(PORTA)], {
       cwd: RAIZ,
       windowsHide: true,
-      env: { ...process.env, PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1" },
+      env: { ...process.env, PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1", SPIKE_TOKEN_SERVIDOR: TOKEN },
     });
     let saida = "";
     let erros = "";
@@ -197,9 +223,14 @@ function iniciarServidor() {
       reject(new Error(`O cérebro fechou ao ligar (código ${codigo}).`));
       if (servidor && servidor.processo === processo) {
         servidor = null;
-        if (!saindo && janela) {
+        const agora = Date.now();
+        reinicios = reinicios.filter((t) => agora - t < 60_000);
+        if (!saindo && janela && reinicios.length < MAX_REINICIOS) {
+          reinicios.push(agora);
+          religar();
+        } else if (!saindo && janela) {
           janela.loadURL(
-            paginaDeEstado("O cérebro parou", escapar(`O servidor do Spike fechou (código ${codigo}).\n${ultimoLinhas()}`), true),
+            paginaDeEstado("O cérebro parou", escapar(`O servidor do Zeus fechou (código ${codigo}).\n${ultimoLinhas()}`), true),
           );
         }
       }
@@ -221,8 +252,20 @@ function encerrarServidor(processo) {
   }
 }
 
+/** O cérebro caiu: liga outro sem trocar a página (as edições abertas não se perdem). */
+async function religar() {
+  try {
+    servidor = await iniciarServidor();
+    if (janela && servidor.porta !== PORTA) await janela.loadURL(`http://127.0.0.1:${servidor.porta}/`);
+  } catch (erro) {
+    if (janela && !saindo) {
+      janela.loadURL(paginaDeEstado("O cérebro parou", escapar(`${erro.message}\n\n${ultimoLinhas()}`), true));
+    }
+  }
+}
+
 async function ligar() {
-  if (janela) janela.loadURL(paginaDeEstado("Spike.AI", "Ligando o cérebro…", false));
+  if (janela) janela.loadURL(paginaDeEstado("Zeus.AI", "Ligando o cérebro…", false));
   try {
     servidor = await iniciarServidor();
     if (janela) await janela.loadURL(`http://127.0.0.1:${servidor.porta}/`);
@@ -255,7 +298,7 @@ ipcMain.handle("spike:escolherPasta", async (evento) => {
   // Só a nossa interface pode abrir o seletor; quem escolhe a pasta é você.
   if (!daNossaPagina(evento) || !janela) return null;
   const resultado = await dialog.showOpenDialog(janela, {
-    title: "Abrir projeto no Spike CODE",
+    title: "Abrir projeto no Zeus CODE",
     properties: ["openDirectory"],
   });
   return resultado.canceled ? null : resultado.filePaths[0];

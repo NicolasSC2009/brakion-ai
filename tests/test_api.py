@@ -1,4 +1,4 @@
-"""Servidor local do Spike.AI: segurança, conversas, memória e chat por WebSocket.
+"""Servidor local do Zeus.AI: segurança, conversas, memória e chat por WebSocket.
 
 O cérebro é o `Assistente` de verdade, com um LLM roteirizado (ProvedorFalso).
 """
@@ -114,7 +114,7 @@ def test_websocket_sem_token_e_fechado(montar) -> None:
 def test_saude_diz_a_verdade_sobre_a_voz(montar) -> None:
     cliente, _, _ = montar([])
     saude = cliente.get("/api/saude").json()
-    assert saude["voz"]["no_app"] is False
+    assert saude["voz"]["situacao"] == "desligada"  # nasce sempre desligada
     assert saude["memoria"] == {"disponivel": True, "fatos": 1}
     assert saude["cerebro"]["provedores"] == [
         {"nome": "falso", "disponivel": True, "descansando": False}
@@ -161,7 +161,7 @@ def test_chat_cria_conversa_responde_e_salva(montar) -> None:
         ("assistente", "Canberra, senhor."),
     ]
     sistema = provedor.chamadas[0][0]["content"]
-    assert "aplicativo Spike.AI" in sistema and "Criciúma" in sistema  # canal chat + memória
+    assert "aplicativo Zeus.AI" in sistema and "Criciúma" in sistema  # canal chat + memória
 
 
 def test_memoria_da_conversa_sobrevive_ao_reinicio(montar, tmp_path) -> None:
@@ -208,6 +208,8 @@ def test_acao_sensivel_confirmada_executa(montar) -> None:
         conexao.send_json({"tipo": "confirmacao", "id": pedido["id"], "resposta": True})
         eventos = _ate(conexao, "fim")
     assert EXECUTADAS == ["apagar"]
+    salva = eventos[-1]["mensagem"]  # o que foi feito no PC fica no histórico
+    assert [(f["nome"], f["ok"]) for f in salva["ferramentas"]] == [("apagar_tudo_de_teste", True)]
     assert next(e for e in eventos if e["tipo"] == "ferramenta")["ok"] is True
 
 

@@ -10,23 +10,28 @@ o projeto não usa marcas, falas, vozes ou sons de nenhum personagem ou franquia
 > dia a dia (apps, sites, volume e mídia, clima, lembretes, memória, ditado, tela e sistema),
 > mini-jogos por voz e um agente que joga sozinho o Dino do Chrome.
 
-## Spike.AI: o app desktop (em construção)
+## Zeus.AI: o app desktop (em construção)
 
-O assistente agora se chama **Spike** e ganhou um app próprio, o **Spike.AI** (pasta `desktop/`,
+O assistente agora se chama **Zeus** e ganhou um app próprio, o **Zeus.AI** (pasta `desktop/`,
 Electron + React). O cérebro continua sendo este projeto: o app conversa com ele por um servidor
 local (`python -m jarvis --servidor`, só em 127.0.0.1, com token). A frase de ativação da voz
-continua "Hey Jarvis" (não existe modelo pronto de "Hey Spike").
+continua "Hey Jarvis" (não existe modelo pronto de "Hey Zeus").
 
-- **Abrir:** Menu Iniciar → Spike.AI (o app liga o cérebro sozinho e o desliga ao fechar).
-  Recriar o atalho: `uv run python -m jarvis --atalho-spike`.
+- **Abrir:** Área de Trabalho ou Menu Iniciar → Zeus.AI (o app liga o cérebro sozinho e o desliga ao fechar).
+  Recriar os atalhos: `uv run python -m jarvis --atalho-zeus`.
 - **Já funciona:** conversas com histórico salvo (`data/spike.db`), respostas com markdown e
   código, ferramentas do computador visíveis na conversa, confirmação de ações sensíveis na tela,
   memória (ver, acrescentar, esquecer), procura (`Ctrl+K`), nova conversa (`Ctrl+N`).
-- **Spike CODE** (`Ctrl+Shift+C`): abre a pasta de um projeto com explorador, editor (Monaco) com abas,
-  terminal de verdade e um chat que conhece o projeto. Quando você pede uma mudança, o Spike prepara
+- **Zeus CODE** (`Ctrl+Shift+C`): abre a pasta de um projeto com explorador, editor (Monaco) com abas,
+  terminal de verdade e um chat que conhece o projeto. Quando você pede uma mudança, o Zeus prepara
   uma **proposta**: você vê o diff e aceita ou rejeita; nada é gravado antes (e o arquivo anterior
   fica guardado em `data/backups/`). Modo Consulta: ele só analisa.
-- **Ainda não:** voz dentro do app (continua na bandeja), projetos, artefatos, configurações e instalador.
+- **Voz:** começa sempre desligada. Ligue em "Ligar", no rodapé da barra lateral; desligada, o microfone fica
+  fechado. Se o assistente da bandeja (`--app`) estiver aberto, feche-o antes (só um ouve por vez). Com o motor
+  `groq`, a frase depois de "Hey Jarvis" vai ao Groq; com `local`, o áudio não sai do PC. Nada abre sozinho com o
+  Windows, a menos que você ligue isso em Configurações → Sistema.
+- **Projetos** (conversas + notas), **Configurações** (`Ctrl+,`) e **paleta de comandos** (`Ctrl+Shift+P`).
+- **Ainda não:** artefatos, instalador e resposta em streaming.
 - Documentação: `docs/` (auditoria, arquitetura, decisões, contratos da API, segurança, progresso).
 
 ## O que ele sabe fazer

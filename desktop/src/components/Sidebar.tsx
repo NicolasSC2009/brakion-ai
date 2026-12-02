@@ -2,6 +2,10 @@ import {
   Archive,
   Brain,
   Code2,
+  FolderInput,
+  FolderKanban,
+  Mic,
+  MicOff,
   MoreHorizontal,
   PanelLeftClose,
   PanelLeftOpen,
@@ -9,13 +13,17 @@ import {
   Pin,
   PinOff,
   Search,
+  Settings,
   SquarePen,
   Trash2,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Conversa, EstadoConexao, Saude } from "../api/tipos";
+import type { MudancaConversa } from "../api/cliente";
 import { grupoDeTempo } from "../lib/tempo";
+import { type ControleVoz, rotuloDaVoz } from "../lib/useVoz";
 import { Logo } from "./Logo";
+import { MoverParaProjeto } from "./Projetos";
 import { StatusCerebro } from "./StatusCerebro";
 import { BotaoIcone, Menu, Modal } from "./ui";
 import "./sidebar.css";
@@ -23,7 +31,7 @@ import "./sidebar.css";
 const LARGURA_MIN = 220;
 const LARGURA_MAX = 420;
 
-export type Tela = "chat" | "memoria" | "code";
+export type Tela = "chat" | "memoria" | "code" | "projetos" | "ajustes";
 
 interface Props {
   conversas: Conversa[];
@@ -32,13 +40,16 @@ interface Props {
   recolhida: boolean;
   saude: Saude | null;
   estadoConexao: EstadoConexao;
+  controleVoz: ControleVoz;
   aoAlternar: () => void;
   aoNova: () => void;
   aoProcurar: () => void;
   aoMemoria: () => void;
   aoCode: () => void;
+  aoProjetos: () => void;
+  aoAjustes: () => void;
   aoAbrir: (id: number) => void;
-  aoMudar: (id: number, mudanca: Partial<Pick<Conversa, "titulo" | "fixada" | "arquivada">>) => void;
+  aoMudar: (id: number, mudanca: MudancaConversa) => void;
   aoExcluir: (id: number) => void;
 }
 
@@ -48,6 +59,9 @@ export function Sidebar(props: Props) {
   const [menu, setMenu] = useState<{ x: number; y: number; conversa: Conversa } | null>(null);
   const [editando, setEditando] = useState<number | null>(null);
   const [excluir, setExcluir] = useState<Conversa | null>(null);
+  const [mover, setMover] = useState<Conversa | null>(null);
+  const { voz, ocupada, ligar } = props.controleVoz;
+  const vozTravada = !voz || voz.situacao === "desligando";
 
   useEffect(() => localStorage.setItem("spike.sidebar", String(largura)), [largura]);
 
@@ -77,13 +91,28 @@ export function Sidebar(props: Props) {
         <BotaoIcone dica="Procurar (Ctrl+K)" lado="direita" onClick={props.aoProcurar}>
           <Search size={18} />
         </BotaoIcone>
-        <BotaoIcone dica="Spike CODE (Ctrl+Shift+C)" lado="direita" onClick={props.aoCode}>
+        <BotaoIcone dica="Zeus CODE (Ctrl+Shift+C)" lado="direita" onClick={props.aoCode}>
           <Code2 size={18} />
+        </BotaoIcone>
+        <BotaoIcone dica="Projetos" lado="direita" onClick={props.aoProjetos}>
+          <FolderKanban size={18} />
         </BotaoIcone>
         <BotaoIcone dica="Memória" lado="direita" onClick={props.aoMemoria}>
           <Brain size={18} />
         </BotaoIcone>
         <div className="sidebar-rodape">
+          <BotaoIcone
+            dica={ocupada ? "Desligar a voz" : "Ligar a voz"}
+            lado="direita"
+            className={ocupada ? "voz-ligada" : ""}
+            desativado={vozTravada}
+            onClick={() => void ligar(!ocupada)}
+          >
+            {ocupada ? <Mic size={18} /> : <MicOff size={18} />}
+          </BotaoIcone>
+          <BotaoIcone dica="Configurações (Ctrl+,)" lado="direita" onClick={props.aoAjustes}>
+            <Settings size={18} />
+          </BotaoIcone>
           <StatusCerebro saude={props.saude} conexao={props.estadoConexao} compacto />
         </div>
       </aside>
@@ -104,7 +133,7 @@ export function Sidebar(props: Props) {
       <div className="sidebar-topo">
         <div className="marca">
           <Logo tamanho={22} />
-          <span>Spike.AI</span>
+          <span>Zeus.AI</span>
         </div>
         <BotaoIcone dica="Recolher barra lateral" onClick={props.aoAlternar}>
           <PanelLeftClose size={18} />
@@ -123,7 +152,14 @@ export function Sidebar(props: Props) {
           className={`item-nav ${tela === "code" ? "ativo" : ""}`}
           onClick={props.aoCode}
         >
-          <Code2 size={17} /> Spike CODE <kbd>Ctrl ⇧ C</kbd>
+          <Code2 size={17} /> Zeus CODE <kbd>Ctrl ⇧ C</kbd>
+        </button>
+        <button
+          type="button"
+          className={`item-nav ${tela === "projetos" ? "ativo" : ""}`}
+          onClick={props.aoProjetos}
+        >
+          <FolderKanban size={17} /> Projetos
         </button>
         <button
           type="button"
@@ -181,6 +217,25 @@ export function Sidebar(props: Props) {
       </div>
 
       <div className="sidebar-rodape">
+        <button
+          type="button"
+          className={`item-nav ${ocupada ? "voz-ligada" : ""}`}
+          role="switch"
+          aria-checked={ocupada}
+          disabled={vozTravada}
+          onClick={() => void ligar(!ocupada)}
+        >
+          {ocupada ? <Mic size={17} /> : <MicOff size={17} />}
+          <span>{rotuloDaVoz(voz)}</span>
+          <span className="voz-acao">{ocupada ? "Desligar" : "Ligar"}</span>
+        </button>
+        <button
+          type="button"
+          className={`item-nav ${tela === "ajustes" ? "ativo" : ""}`}
+          onClick={props.aoAjustes}
+        >
+          <Settings size={17} /> Configurações <kbd>Ctrl ,</kbd>
+        </button>
         <StatusCerebro saude={props.saude} conexao={props.estadoConexao} />
       </div>
 
@@ -204,6 +259,7 @@ export function Sidebar(props: Props) {
                   icone: <Pin size={15} />,
                   acao: () => props.aoMudar(menu.conversa.id, { fixada: true }),
                 },
+            { rotulo: "Mover para projeto…", icone: <FolderInput size={15} />, acao: () => setMover(menu.conversa) },
             {
               rotulo: "Arquivar",
               icone: <Archive size={15} />,
@@ -211,6 +267,17 @@ export function Sidebar(props: Props) {
             },
             { rotulo: "Excluir", icone: <Trash2 size={15} />, perigo: true, acao: () => setExcluir(menu.conversa) },
           ]}
+        />
+      )}
+
+      {mover && (
+        <MoverParaProjeto
+          atual={mover.projeto_id ?? null}
+          aoFechar={() => setMover(null)}
+          aoEscolher={(projeto_id) => {
+            props.aoMudar(mover.id, { projeto_id });
+            setMover(null);
+          }}
         />
       )}
 
@@ -238,7 +305,7 @@ export function Sidebar(props: Props) {
         >
           <p>
             "{excluir.titulo}" e todas as mensagens dela serão apagadas de vez. A memória de longo prazo
-            (o que o Spike sabe sobre você) não é afetada.
+            (o que o Zeus sabe sobre você) não é afetada.
           </p>
         </Modal>
       )}

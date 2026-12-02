@@ -1,4 +1,4 @@
-# Segurança do Spike.AI
+# Segurança do Zeus.AI
 
 ## Comunicação app ⇄ cérebro
 
@@ -36,7 +36,7 @@
 O mesmo de antes (README, seção Privacidade): o texto das conversas vai para o provedor de LLM em
 uso (Groq/Gemini; com o Ollama, nada sai). O app não acrescenta nenhum serviço externo.
 
-## Spike CODE
+## Zeus CODE
 
 | Proteção | Como |
 |---|---|
@@ -49,3 +49,10 @@ uso (Groq/Gemini; com o Ollama, nada sai). O app não acrescenta nenhum serviço
 | Modo Consulta | o agente só lê e responde; as ferramentas de proposta recusam |
 | Comandos | o agente só roda as tarefas do projeto (lista fechada: testes, build, lint; arriscadas com confirmação) e o git das skills (sem push). Ele **não** digita no terminal |
 | Terminal | é seu: um PowerShell/CMD real na pasta do projeto, aberto só pela interface (mesmo token); fechar o painel encerra o processo |
+
+## Voz no app e token
+
+- A voz nasce desligada e só abre o microfone quando o usuário liga; usa o mesmo mutex da bandeja (nunca dois ouvindo).
+- O token é gerado pelo Electron a cada abertura e entregue por variável de ambiente, que o servidor apaga ao ler: o
+  terminal do CODE e os programas abertos não a herdam.
+- A porta é fixa (47615), só em 127.0.0.1; sem o token, nenhuma rota responde dados.

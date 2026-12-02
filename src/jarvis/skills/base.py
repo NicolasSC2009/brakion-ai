@@ -62,7 +62,7 @@ class SkillContext:
     agente: Any = None  # jarvis.agentes.controlador.ControladorAgente
     dev: Any = None  # jarvis.dev.servico.ServicoDev
     pc: Any = None  # jarvis.skills.arquivos.MemoriaArquivos (criada na primeira busca)
-    code: Any = None  # jarvis.api.code.ContextoCode (só no Spike CODE)
+    code: Any = None  # jarvis.api.code.ContextoCode (só no Zeus CODE)
 
 
 @dataclass

@@ -52,7 +52,7 @@ export function StatusCerebro({
         {!compacto && <span>{texto}</span>}
       </button>
       {aberto && (
-        <div className="status-painel" role="dialog" aria-label="Estado do Spike.AI">
+        <div className="status-painel" role="dialog" aria-label="Estado do Zeus.AI">
           <h4>Estado do sistema</h4>
           <Linha rotulo="Servidor local" ok={conexao === "conectado"} valor={conexao === "conectado" ? "conectado" : conexao} />
           {saude ? (
@@ -75,8 +75,12 @@ export function StatusCerebro({
                 ok={saude.memoria.disponivel}
                 valor={saude.memoria.disponivel ? `${saude.memoria.fatos} fatos` : "indisponível"}
               />
-              <Linha rotulo="Voz" ok={saude.voz.no_app} aviso={!saude.voz.no_app} valor="na bandeja" />
-              <p className="nota">{saude.voz.observacao}</p>
+              <Linha
+                rotulo="Voz"
+                ok={saude.voz.situacao === "ligada"}
+                aviso={saude.voz.situacao !== "erro"}
+                valor={saude.voz.situacao}
+              />
               <p className="nota">Versão {saude.versao}</p>
             </>
           ) : (

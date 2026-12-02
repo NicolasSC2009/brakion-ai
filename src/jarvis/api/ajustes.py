@@ -1,4 +1,4 @@
-"""Configurações do Spike.AI: ajustes do cérebro/voz, preferências do app e sistema.
+"""Configurações do Zeus.AI: ajustes do cérebro/voz, preferências do app e sistema.
 
 - Ajustes do cérebro e da voz ficam no `config.yaml` (o mesmo que a bandeja usa). Só uma
   lista FECHADA de chaves pode ser mudada pelo app, cada uma validada, e a gravação troca
@@ -6,8 +6,8 @@
 - Preferências da interface (fonte, editor, terminal) ficam em `data/spike_prefs.json`.
 - Sistema: iniciar com o Windows (o atalho da bandeja), pastas e diagnóstico.
 
-Cada ajuste diz QUANDO vale: "agora" (o servidor do app aplica na hora) ou "voz" (a voz
-roda no Jarvis da bandeja, que lê o config ao abrir: precisa reiniciá-lo).
+Cada ajuste diz QUANDO vale: "agora" (o servidor do app aplica na hora), "conversas_novas"
+ou "voz" (vale ao desligar e ligar a voz de novo).
 """
 
 from __future__ import annotations
@@ -312,7 +312,7 @@ def criar_rotas_ajustes(
         pasta_logs = RAIZ_PROJETO / estado.cfg.log.pasta
         menu = (
             Path(os.environ.get("APPDATA", ""))
-            / "Microsoft/Windows/Start Menu/Programs/Spike.AI.lnk"
+            / "Microsoft/Windows/Start Menu/Programs/Zeus.AI.lnk"
         )
         return {
             "versao": VERSAO,

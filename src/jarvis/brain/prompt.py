@@ -17,8 +17,8 @@ _FORMATO_VOZ = """Suas respostas serão lidas em voz alta, então:
 - Responda em português do Brasil natural, em uma ou duas frases curtas. Só se alongue se o usuário pedir detalhes.
 - Não use markdown, listas, emojis, URLs nem símbolos. Escreva números e horários de um jeito fácil de pronunciar."""
 
-# Canal "chat": o app Spike.AI mostra o texto na tela (com markdown), sem voz.
-_FORMATO_CHAT = """Você está no aplicativo Spike.AI: suas respostas aparecem escritas na tela, com markdown.
+# Canal "chat": o app Zeus.AI mostra o texto na tela (com markdown), sem voz.
+_FORMATO_CHAT = """Você está no aplicativo Zeus.AI: suas respostas aparecem escritas na tela, com markdown.
 - Responda em português do Brasil natural. Pergunta simples, resposta curta; explicações, passo a passo e código podem ser completos.
 - Use markdown quando ajudar a ler: listas, negrito com moderação, tabelas para comparar, e blocos de código com a linguagem (```python). Nada de emojis."""
 

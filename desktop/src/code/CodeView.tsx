@@ -1,6 +1,8 @@
 import { FileDiff, FolderClosed, MessageSquare, PanelBottom, PanelLeft, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { BotaoIcone } from "../components/ui";
+import type { EstadoConexao } from "../api/tipos";
+import { BotaoIcone, Modal } from "../components/ui";
+import { usePrefs } from "../lib/prefs";
 import { AbrirProjeto } from "./AbrirProjeto";
 import { ChatCode } from "./ChatCode";
 import { EditorCodigo } from "./EditorCodigo";
@@ -52,8 +54,23 @@ function Divisor({
   );
 }
 
-export function CodeView({ avisar }: { avisar: Avisar }) {
-  const codigo = useCodigo(avisar);
+export function CodeView({
+  avisar,
+  visivel,
+  pedido,
+  conexao,
+}: {
+  avisar: Avisar;
+  visivel: boolean;
+  pedido: { caminho: string } | null;
+  conexao: EstadoConexao;
+}) {
+  const codigo = useCodigo(avisar, conexao, usePrefs().code_modo_padrao);
+  // "Abrir no Zeus CODE" vindo de um projeto.
+  useEffect(() => {
+    if (pedido && pedido.caminho !== codigo.workspace?.raiz) codigo.abrirProjeto(pedido.caminho);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pedido]);
   const [larguraExplorador, setLarguraExplorador] = usePersistido("spike.code.explorador", 220);
   const [larguraChat, setLarguraChat] = usePersistido("spike.code.chat", 340);
   const [alturaTerminal, setAlturaTerminal] = usePersistido("spike.code.terminal", 220);
@@ -75,17 +92,17 @@ export function CodeView({ avisar }: { avisar: Avisar }) {
   // Ctrl+` mostra/esconde o terminal (como no VS Code).
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
-      if (e.ctrlKey && e.key === "`") {
+      if (visivel && e.ctrlKey && e.key === "`") {
         e.preventDefault();
         setMostrar((m) => ({ ...m, terminal: !m.terminal }));
       }
     };
     window.addEventListener("keydown", tecla);
     return () => window.removeEventListener("keydown", tecla);
-  }, []);
+  }, [visivel]);
 
   if (!codigo.workspace) {
-    return <AbrirProjeto abrindo={codigo.abrindo} aoAbrir={(c) => void codigo.abrirProjeto(c)} />;
+    return <AbrirProjeto abrindo={codigo.abrindo} aoAbrir={codigo.abrirProjeto} />;
   }
 
   const aba = codigo.abaAtiva;
@@ -143,7 +160,7 @@ export function CodeView({ avisar }: { avisar: Avisar }) {
 
         <div className="code-centro">
           <div className="code-editor">
-            {revisando ? <Revisao codigo={codigo} aoFechar={() => setRevisando(false)} /> : <EditorCodigo codigo={codigo} />}
+            {revisando ? <Revisao codigo={codigo} aoFechar={() => setRevisando(false)} /> : <EditorCodigo codigo={codigo} visivel={visivel} />}
           </div>
           {mostrar.terminal && (
             <>
@@ -164,6 +181,32 @@ export function CodeView({ avisar }: { avisar: Avisar }) {
           </>
         )}
       </div>
+
+      {codigo.descarte && (
+        <Modal
+          titulo="Descartar alterações?"
+          aoFechar={codigo.fecharDescarte}
+          acoes={
+            <>
+              <button type="button" className="botao" onClick={codigo.fecharDescarte} autoFocus>
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="botao perigo"
+                onClick={() => {
+                  codigo.fecharDescarte();
+                  codigo.descarte?.continuar();
+                }}
+              >
+                Descartar
+              </button>
+            </>
+          }
+        >
+          <p>Há edições não salvas em {codigo.descarte.caminhos.join(", ")}. Se continuar, elas se perdem.</p>
+        </Modal>
+      )}
     </div>
   );
 }

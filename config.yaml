@@ -1,11 +1,11 @@
 # Configurações do Jarvis (nada sensível aqui: chaves ficam no .env).
 
 assistente:
-  # Spike.AI: o assistente se chama Spike. "Jarvis" continua aceito como apelido, e a
+  # Zeus.AI: o assistente se chama Zeus. "Jarvis" e "Spike" continuam aceitos, e a
   # frase de ativação segue "Hey Jarvis" (o modelo de wake word pronto só tem essa frase).
-  nome: Spike
+  nome: Zeus
   tratamento: senhor
-  apelidos: [jarvis]
+  apelidos: [jarvis, spike]
 
 llm:
   # Ordem de tentativa. Provedores sem chave no .env são pulados.

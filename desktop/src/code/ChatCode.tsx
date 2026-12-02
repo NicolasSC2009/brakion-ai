@@ -12,7 +12,7 @@ import { useChatCode } from "./useChatCode";
 
 type Avisar = (tipo: "sucesso" | "info" | "aviso" | "erro", texto: string) => void;
 
-/** Chat do Spike CODE: mesma inteligência, com o contexto do projeto aberto. */
+/** Chat do Zeus CODE: mesma inteligência, com o contexto do projeto aberto. */
 export function ChatCode({ codigo, avisar }: { codigo: Codigo; avisar: Avisar }) {
   const [incluirAberto, setIncluirAberto] = useState(true);
   const chat = useChatCode(codigo.workspace?.id ?? null, () => void codigo.atualizarPropostas(), avisar);
@@ -62,6 +62,7 @@ export function ChatCode({ codigo, avisar }: { codigo: Codigo; avisar: Avisar })
                 <Logo tamanho={16} />
               </div>
               <div className="msg-ia-corpo">
+                {m.ferramentas?.map((f) => <AtividadeFerramenta key={f.id} ferramenta={f} />)}
                 <Markdown texto={m.conteudo} />
                 <div className="msg-acoes">
                   <BotaoCopiar texto={m.conteudo} />

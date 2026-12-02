@@ -61,6 +61,7 @@ export function Conversa({ mensagens, carregando, geracao, conversaId, composer,
                   <Logo tamanho={18} />
                 </div>
                 <div className="msg-ia-corpo">
+                  {m.ferramentas?.map((f) => <AtividadeFerramenta key={f.id} ferramenta={f} />)}
                   {m.status === "erro" ? (
                     <p className="erro-msg">
                       <AlertTriangle size={15} /> Não consegui responder: {m.conteudo.replace(/^Erro: /, "")}
@@ -91,7 +92,7 @@ export function Conversa({ mensagens, carregando, geracao, conversaId, composer,
       )}
 
       <div className="conversa-entrada">
-        <Composer ref={composer} gerando={geracao !== null} {...props} placeholder="Responder ao Spike..." />
+        <Composer ref={composer} gerando={geracao !== null} {...props} placeholder="Responder ao Zeus..." />
       </div>
     </div>
   );
@@ -142,7 +143,7 @@ const NOMES_FERRAMENTA: Record<string, string> = {
   rodar_tarefa: "Rodando tarefa do projeto",
 };
 
-/** O que o Spike está fazendo no computador: sempre visível, nunca escondido. */
+/** O que o Zeus está fazendo no computador: sempre visível, nunca escondido. */
 export function AtividadeFerramenta({ ferramenta: f }: { ferramenta: Ferramenta }) {
   const rotulo = NOMES_FERRAMENTA[f.nome] ?? f.nome.replaceAll("_", " ");
   const icone =

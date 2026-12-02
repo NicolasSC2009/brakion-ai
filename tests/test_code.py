@@ -1,4 +1,4 @@
-"""Spike CODE: workspace confinado, conflitos, propostas com backup, agente e terminal.
+"""Zeus CODE: workspace confinado, conflitos, propostas com backup, agente e terminal.
 
 Tudo roda num workspace de demonstração numa pasta temporária (nunca nos projetos reais).
 """
@@ -266,7 +266,7 @@ def test_agente_propoe_e_voce_aceita(servidor, demo: Path) -> None:
     assert proposta["caminho"] == "src/carrinho.py" and "* 0.9" in proposta["novo"]
     # O agente viu o projeto, o anexo pedido e NUNCA o .env, mesmo anexado.
     sistema = provedor.chamadas[0][0]["content"]
-    assert "Spike CODE" in sistema and "--- README.md" in sistema and "SENHA" not in sistema
+    assert "Zeus CODE" in sistema and "--- README.md" in sistema and "SENHA" not in sistema
     assert (
         cliente.post(f"/api/code/{ws_id}/propostas/{proposta['id']}/aceitar").json()["estado"]
         == "aceita"
@@ -313,7 +313,7 @@ def test_code_sem_projeto_aberto_avisa(servidor) -> None:
     eventos = _conversar(
         cliente, {"tipo": "enviar", "canal": "code", "workspace": "x", "texto": "oi"}
     )
-    assert eventos[-1] == {"tipo": "erro", "detalhe": "Abra um projeto no Spike CODE antes."}
+    assert eventos[-1] == {"tipo": "erro", "detalhe": "Abra um projeto no Zeus CODE antes."}
 
 
 # ================= terminal (de verdade, com cmd) =================

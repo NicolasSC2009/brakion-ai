@@ -5,8 +5,10 @@ import { contarLinhas } from "../code/diff";
 import type { Conversa, Saude } from "../api/tipos";
 import { textoDe } from "../components/Markdown";
 import { situacao } from "../components/StatusCerebro";
+import { filtrarComandos } from "../lib/comandos";
 import { grupoDeTempo, horaCurta } from "../lib/tempo";
 import { ordenarConversas } from "../lib/useSpike";
+import { rotuloDaVoz } from "../lib/useVoz";
 
 const agora = new Date(2026, 11, 1, 15, 0); // 01/12/2026 15:00
 const seg = (d: Date) => d.getTime() / 1000;
@@ -41,12 +43,12 @@ describe("ordem das conversas", () => {
 });
 
 describe("estado do cérebro na sidebar", () => {
-  const saude = (pronto: boolean) => ({ assistente: "Spike", cerebro: { pronto } }) as unknown as Saude;
+  const saude = (pronto: boolean) => ({ assistente: "Zeus", cerebro: { pronto } }) as unknown as Saude;
   it("não mostra verde sem conexão nem sem cérebro", () => {
     expect(situacao("reconectando", saude(true)).cor).toBe("aviso");
     expect(situacao("conectado", null).cor).toBe("aviso");
     expect(situacao("conectado", saude(false))).toEqual({ cor: "perigo", texto: "Sem cérebro disponível" });
-    expect(situacao("conectado", saude(true))).toEqual({ cor: "sucesso", texto: "Spike pronto" });
+    expect(situacao("conectado", saude(true))).toEqual({ cor: "sucesso", texto: "Zeus pronto" });
   });
 });
 
@@ -70,5 +72,28 @@ describe("contagem do diff", () => {
       removidas: 1,
     });
     expect(contarLinhas("", ["x", "y"].join("\n"))).toEqual({ adicionadas: 2, removidas: 1 });
+  });
+});
+
+describe("paleta de comandos", () => {
+  it("acha sem acento e com palavras em qualquer ordem", () => {
+    const lista = [{ nome: "Configurações: Aparência" }, { nome: "Ligar a voz" }];
+    expect(filtrarComandos(lista, "aparencia config")).toEqual([lista[0]]);
+    expect(filtrarComandos(lista, "")).toHaveLength(2);
+    expect(filtrarComandos(lista, "xyz")).toEqual([]);
+  });
+});
+
+describe("rótulo da voz", () => {
+  const voz = {
+    situacao: "ligada" as const, atividade: "ocioso", ativacao: "ativo",
+    voce: "", resposta: "", aviso: "", erro: "", frase: "Hey Jarvis",
+  };
+  it("mostra o estado real", () => {
+    expect(rotuloDaVoz(null)).toBe("Voz desligada");
+    expect(rotuloDaVoz(voz)).toBe('Esperando "Hey Jarvis"');
+    expect(rotuloDaVoz({ ...voz, atividade: "ouvindo" })).toBe("Ouvindo você…");
+    expect(rotuloDaVoz({ ...voz, ativacao: "dormindo" })).toBe("Descansando");
+    expect(rotuloDaVoz({ ...voz, situacao: "erro" })).toBe("A voz não ligou");
   });
 });

@@ -1,16 +1,22 @@
 // HTTP com o servidor local. O token vem do Electron (preload); em desenvolvimento,
 // o proxy do Vite já acrescenta o cabeçalho.
 import type {
+  Ajuste,
   ArquivoLido,
   Conversa,
   Fato,
   ItemArvore,
   Mensagem,
+  Preferencias,
+  Projeto,
   ProjetoConhecido,
+  ProjetoDetalhe,
   Proposta,
   ResultadoBusca,
   Saude,
   Shell,
+  Sistema,
+  Voz,
   Workspace,
 } from "./tipos";
 
@@ -63,11 +69,15 @@ async function pedir<T>(caminho: string, opcoes: RequestInit = {}): Promise<T> {
   return (resposta.status === 204 ? undefined : await resposta.json()) as T;
 }
 
+export type MudancaConversa = Partial<Pick<Conversa, "titulo" | "fixada" | "arquivada" | "projeto_id">>;
+
+const corpo = (dados: object, method = "PUT"): RequestInit => ({ method, body: JSON.stringify(dados) });
+
 export const api = {
   saude: () => pedir<Saude>("/api/saude"),
   conversas: (arquivadas = false) => pedir<Conversa[]>(`/api/conversas?arquivadas=${arquivadas}`),
   criarConversa: () => pedir<Conversa>("/api/conversas", { method: "POST", body: "{}" }),
-  mudarConversa: (id: number, mudanca: Partial<Pick<Conversa, "titulo" | "fixada" | "arquivada">>) =>
+  mudarConversa: (id: number, mudanca: MudancaConversa) =>
     pedir<Conversa>(`/api/conversas/${id}`, { method: "PATCH", body: JSON.stringify(mudanca) }),
   excluirConversa: (id: number) => pedir<void>(`/api/conversas/${id}`, { method: "DELETE" }),
   mensagens: (id: number) => pedir<Mensagem[]>(`/api/conversas/${id}/mensagens`),
@@ -76,9 +86,33 @@ export const api = {
   lembrar: (texto: string) =>
     pedir<Fato>("/api/memoria", { method: "POST", body: JSON.stringify({ texto }) }),
   esquecer: (id: number) => pedir<void>(`/api/memoria/${id}`, { method: "DELETE" }),
+
+  voz: () => pedir<Voz>("/api/voz"),
+  ligarVoz: (ligada: boolean) => pedir<Voz>("/api/voz", corpo({ ligada })),
+  comandoVoz: (comando: "falar" | "descansar" | "interromper") =>
+    pedir<Voz>("/api/voz/comando", corpo({ comando }, "POST")),
+
+  projetos: (arquivados = false) =>
+    pedir<{ projetos: Projeto[]; icones: string[]; cores: string[] }>(`/api/projetos?arquivados=${arquivados}`),
+  projeto: (id: number) => pedir<ProjetoDetalhe>(`/api/projetos/${id}`),
+  criarProjeto: (dados: Partial<Projeto>) => pedir<Projeto>("/api/projetos", corpo(dados, "POST")),
+  mudarProjeto: (id: number, dados: Partial<Projeto>) => pedir<Projeto>(`/api/projetos/${id}`, corpo(dados, "PATCH")),
+  excluirProjeto: (id: number) => pedir<void>(`/api/projetos/${id}`, { method: "DELETE" }),
+  abrirPastaProjeto: (id: number) => pedir<void>(`/api/projetos/${id}/abrir-pasta`, { method: "POST" }),
+
+  ajustes: () =>
+    pedir<{ ajustes: Ajuste[]; dispositivos: { microfones: string[]; alto_falantes: string[] } }>("/api/ajustes"),
+  mudarAjuste: (id: string, valor: Ajuste["valor"]) =>
+    pedir<{ id: string; valor: Ajuste["valor"] }>("/api/ajustes", corpo({ id, valor })),
+  preferencias: () => pedir<Preferencias>("/api/preferencias"),
+  gravarPreferencias: (prefs: Preferencias) => pedir<Preferencias>("/api/preferencias", corpo(prefs)),
+  sistema: () => pedir<Sistema>("/api/sistema"),
+  iniciarComWindows: (ativo: boolean) =>
+    pedir<{ iniciar_com_windows: boolean }>("/api/sistema/iniciar-com-windows", corpo({ ativo })),
+  abrirPasta: (alvo: "dados" | "logs" | "backups") => pedir<void>("/api/sistema/abrir", corpo({ alvo }, "POST")),
 };
 
-// ---------------------------------------------------------------- Spike CODE
+// ---------------------------------------------------------------- Zeus CODE
 
 
 const ws = (id: string) => `/api/code/${encodeURIComponent(id)}`;

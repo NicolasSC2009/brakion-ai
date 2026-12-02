@@ -9,6 +9,7 @@ export interface Conversa {
   arquivada: boolean;
   tipo?: "chat" | "code";
   workspace?: string | null;
+  projeto_id?: number | null;
 }
 
 export interface Mensagem {
@@ -18,6 +19,7 @@ export interface Mensagem {
   conteudo: string;
   criada: number;
   status: "ok" | "interrompida" | "erro";
+  ferramentas?: Ferramenta[] | null;
 }
 
 export interface Fato {
@@ -36,7 +38,70 @@ export interface Saude {
   };
   ferramentas: number;
   memoria: { disponivel: boolean; fatos: number | null };
-  voz: { no_app: boolean; observacao: string };
+  voz: Voz;
+}
+
+export interface Voz {
+  situacao: "desligada" | "inicializando" | "ligada" | "desligando" | "erro";
+  atividade: string;
+  ativacao: string;
+  voce: string;
+  resposta: string;
+  aviso: string;
+  erro: string;
+  frase: string;
+}
+
+export interface Projeto {
+  id: number;
+  nome: string;
+  descricao: string;
+  icone: string;
+  cor: string;
+  caminho: string | null;
+  notas: string;
+  criado: number;
+  acessado: number;
+  arquivado: boolean;
+  conversas: number;
+}
+
+export interface ProjetoDetalhe extends Projeto {
+  lista_conversas: Conversa[];
+}
+
+export interface Ajuste {
+  id: string;
+  grupo: "assistente" | "voz";
+  rotulo: string;
+  tipo: "texto" | "inteiro" | "decimal" | "booleano" | "opcao" | "dispositivo";
+  aplica: "agora" | "conversas_novas" | "voz";
+  minimo: number | null;
+  maximo: number | null;
+  opcoes: string[];
+  ajuda: string;
+  valor: string | number | boolean | null;
+}
+
+export interface Preferencias {
+  tamanho_fonte: "pequena" | "normal" | "grande";
+  animacoes: boolean;
+  largura_chat: "normal" | "larga";
+  editor_fonte: number;
+  editor_tab: 2 | 4;
+  editor_quebra_linha: boolean;
+  editor_minimapa: boolean;
+  code_modo_padrao: ModoCode;
+  code_shell: "powershell" | "pwsh" | "cmd";
+}
+
+export interface Sistema {
+  versao: string;
+  python: string;
+  windows: string;
+  pastas: Record<"dados" | "logs" | "backups", string>;
+  iniciar_com_windows: boolean;
+  erros_recentes: { quando: string; nivel: string; origem: string; texto: string }[];
 }
 
 export interface ResultadoBusca {
@@ -70,7 +135,7 @@ export type EventoChat =
 
 export type EstadoConexao = "conectando" | "conectado" | "reconectando" | "desconectado";
 
-// ---------------------------------------------------------------- Spike CODE
+// ---------------------------------------------------------------- Zeus CODE
 
 export interface Workspace {
   id: string;

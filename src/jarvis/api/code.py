@@ -1,4 +1,4 @@
-"""Spike CODE no servidor: workspaces, arquivos, propostas da IA, agente e terminal.
+"""Zeus CODE no servidor: workspaces, arquivos, propostas da IA, agente e terminal.
 
 O agente do CODE é o MESMO cérebro (Assistente, canal "code") com um registro de
 ferramentas próprio:
@@ -55,7 +55,7 @@ class ContextoCode:
 
 def _code(ctx: SkillContext) -> ContextoCode:
     if ctx.code is None:
-        raise RuntimeError("nenhum projeto aberto no Spike CODE")
+        raise RuntimeError("nenhum projeto aberto no Zeus CODE")
     return ctx.code
 
 
@@ -214,13 +214,13 @@ def contexto_para_prompt(code: ContextoCode) -> str:
         "revisa o diff e decide. Você nunca grava nada direto."
     )
     partes = [
-        "Você está no Spike CODE, o ambiente de programação do Spike.AI.",
+        "Você está no Zeus CODE, o ambiente de programação do Zeus.AI.",
         f"Projeto aberto: {ws.nome} ({ws.raiz}). Modo: {modo}",
         "- Leia os arquivos antes de opinar sobre eles (ler_arquivo, buscar_no_codigo).",
         "- Depois de propor, diga em uma ou duas frases o que preparou e que está esperando a "
         "revisão no diff. Nunca diga que alterou ou criou algo: só propôs.",
         "- Comandos: só as tarefas do projeto (rodar_tarefa) e o git das ferramentas. Para "
-        "qualquer outro comando, sugira que o usuário rode no terminal do Spike CODE.",
+        "qualquer outro comando, sugira que o usuário rode no terminal do Zeus CODE.",
         "Arquivos do projeto (parcial):\n" + "\n".join(arquivos),
     ]
     if code.arquivo_aberto:

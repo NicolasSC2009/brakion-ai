@@ -1,4 +1,4 @@
-// Monaco 100% local: sem CDN (a CSP do app bloquearia, e o Spike não depende de internet
+// Monaco 100% local: sem CDN (a CSP do app bloquearia, e o Zeus não depende de internet
 // para editar). Os "workers" de linguagem são empacotados pelo Vite.
 import { loader } from "@monaco-editor/react";
 import * as monaco from "monaco-editor";
@@ -18,7 +18,7 @@ self.MonacoEnvironment = {
   },
 };
 
-// Tema nas cores oficiais do Spike.AI.
+// Tema nas cores oficiais do Zeus.AI.
 monaco.editor.defineTheme("spike", {
   base: "vs-dark",
   inherit: true,

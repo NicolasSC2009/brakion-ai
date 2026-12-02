@@ -1,4 +1,4 @@
-# Contratos da API local (Spike.AI ⇄ cérebro)
+# Contratos da API local (Zeus.AI ⇄ cérebro)
 
 Servidor: `python -m jarvis --servidor [--porta N]`, só em `127.0.0.1`. Ao ficar pronto, imprime
 **uma linha JSON** na saída padrão, que o Electron lê:
@@ -66,7 +66,7 @@ Servidor → app, na ordem em que acontecem:
 para descartar rascunhos que o gpt-oss escreve antes de chamar ferramentas; custa 0,1–0,3 s no
 Groq). O app mostra o estado real (pensando, ferramentas) e não simula digitação.
 
-## Spike CODE
+## Zeus CODE
 
 Todas exigem o mesmo token. `{ws}` é o id curto do projeto aberto (devolvido ao abrir).
 Caminhos são sempre **relativos ao projeto**; `..`, absolutos e links que saem da pasta dão 400.
@@ -95,3 +95,13 @@ Arquivos de segredo anexados são ignorados.
 **Terminal `/ws/terminal`:** 1ª mensagem `{"tipo":"autenticar","token":..,"workspace":..,"shell":"powershell"|"pwsh"|"cmd","cols":..,"rows":..}`
 → `{"tipo":"pronto","shell","pasta"}`. Depois: app manda `{"tipo":"entrada","dados"}` e `{"tipo":"tamanho","cols","rows"}`;
 o servidor manda `{"tipo":"saida","dados"}` e, ao fechar, `{"tipo":"saiu","codigo"}`.
+
+## Voz (`/api/voz`)
+
+| Rota | Corpo | Resposta |
+|---|---|---|
+| `GET /api/voz` | | `{situacao, atividade, ativacao, voce, resposta, aviso, erro, frase}`; situacao: desligada, inicializando, ligada, desligando, erro |
+| `PUT /api/voz` | `{ligada}` | o mesmo estado; nasce sempre desligada |
+| `POST /api/voz/comando` | `{comando: falar\|descansar\|interromper}` | o mesmo estado; 409 com a voz desligada |
+
+`mensagem.ferramentas` (esquema v4) guarda as ferramentas usadas em cada resposta.

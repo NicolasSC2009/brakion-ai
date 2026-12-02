@@ -68,11 +68,13 @@ def _ler_argumentos(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument(
         "--servidor",
         action="store_true",
-        help="servidor local do app Spike.AI (127.0.0.1, com token); usado pelo app desktop",
+        help="servidor local do app Zeus.AI (127.0.0.1, com token); usado pelo app desktop",
     )
     parser.add_argument("--porta", type=int, default=0, help="porta do --servidor (0 = livre)")
     parser.add_argument(
-        "--atalho-spike", action="store_true", help="cria o atalho Spike.AI no Menu Iniciar"
+        "--atalho-zeus",
+        action="store_true",
+        help="cria o atalho Zeus.AI no Menu Iniciar e na Área de Trabalho",
     )
     parser.add_argument(
         "--calibrar-wake-word",
@@ -250,10 +252,11 @@ def main(argv: list[str] | None = None) -> int:
         from jarvis.ui.app import executar_app
 
         return executar_app(cfg)
-    if args.atalho_spike:
+    if args.atalho_zeus:
         from jarvis.core import autostart
 
-        print(f"Atalho criado: {autostart.criar_atalho_spike()}")
+        for pasta in (autostart.pasta_menu_iniciar(), autostart.pasta_area_de_trabalho()):
+            print(f"Atalho criado: {autostart.criar_atalho_zeus(pasta)}")
         return 0
     if args.servidor:
         from jarvis.api.servidor import executar_servidor

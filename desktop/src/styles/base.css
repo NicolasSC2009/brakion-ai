@@ -68,6 +68,24 @@ button {
   background: transparent;
 }
 
+/* Preferências (data-* no <html>) */
+:root[data-fonte="pequena"] {
+  font-size: 14.5px;
+}
+:root[data-fonte="grande"] {
+  font-size: 18px;
+}
+:root[data-largura="larga"] {
+  --coluna-chat: 1080px;
+}
+:root[data-animacoes="nao"] *,
+:root[data-animacoes="nao"] *::before,
+:root[data-animacoes="nao"] *::after {
+  animation-duration: 1ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 1ms !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     animation-duration: 1ms !important;

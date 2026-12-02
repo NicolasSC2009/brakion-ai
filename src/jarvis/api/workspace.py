@@ -1,4 +1,4 @@
-"""Workspace do Spike CODE: a pasta de projeto aberta, e tudo que acontece nela.
+"""Workspace do Zeus CODE: a pasta de projeto aberta, e tudo que acontece nela.
 
 Garantias:
 - todo caminho é RELATIVO à raiz e confinado nela (nada de "..", absolutos ou links

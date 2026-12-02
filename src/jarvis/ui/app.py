@@ -45,6 +45,7 @@ class ExecutorVoz:
         self.sessao: Any = None
         self._loop: asyncio.AbstractEventLoop | None = None
         self._tarefa: asyncio.Task[None] | None = None
+        self._parando = threading.Event()
         self._thread = threading.Thread(target=self._rodar, name="voz", daemon=True)
 
     def iniciar(self) -> None:
@@ -63,6 +64,10 @@ class ExecutorVoz:
         from jarvis.core.voice_loop import ModoVozIndisponivel, SessaoVoz, criar_componentes
         from jarvis.skills.registry import descobrir_skills
 
+        # Antes de carregar os modelos: assim dá para desligar no meio do carregamento.
+        self._tarefa = asyncio.current_task()
+        if self._parando.is_set():
+            return
         descobrir_skills()
         self.eventos.publicar("estado", ("carregando", "ativo"))
         try:
@@ -70,7 +75,6 @@ class ExecutorVoz:
             self.sessao = SessaoVoz(
                 self.cfg, componentes, servicos=criar_servicos(self.cfg), eventos=self.eventos
             )
-            self._tarefa = asyncio.current_task()
             await self.sessao.executar()
         except ModoVozIndisponivel as erro:
             log.error("Modo voz indisponível: %s", erro)
@@ -87,6 +91,7 @@ class ExecutorVoz:
             self._loop.call_soon_threadsafe(funcao, *args)
 
     def parar(self, espera_s: float = 5.0) -> None:
+        self._parando.set()
         if self._loop is not None and self._tarefa is not None and not self._loop.is_closed():
             self._loop.call_soon_threadsafe(self._tarefa.cancel)
         self._thread.join(timeout=espera_s)

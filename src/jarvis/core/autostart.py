@@ -65,15 +65,23 @@ def desativar(pasta: Path | None = None) -> bool:
     return False
 
 
-# ----------------------------------------------------------- Spike.AI no Menu Iniciar
+# ----------------------------------------- Zeus.AI no Menu Iniciar e na Área de Trabalho
 
 
 def pasta_menu_iniciar() -> Path:
     return Path(os.environ["APPDATA"]) / "Microsoft" / "Windows" / "Start Menu" / "Programs"
 
 
-def criar_atalho_spike(pasta: Path | None = None) -> Path:
-    """Atalho "Spike.AI" no Menu Iniciar, abrindo o app desktop (Electron do projeto).
+def pasta_area_de_trabalho() -> Path:
+    # O Windows sabe onde ela está (pode ter sido movida para o OneDrive).
+    import comtypes.client
+
+    shell = comtypes.client.CreateObject("WScript.Shell", dynamic=True)
+    return Path(shell.SpecialFolders("Desktop"))
+
+
+def criar_atalho_zeus(pasta: Path | None = None) -> Path:
+    """Atalho "Zeus.AI" (por padrão, no Menu Iniciar) abrindo o app desktop (Electron do projeto).
 
     Enquanto não existe instalador (fase 10), o app roda direto da pasta `desktop/`:
     o Electron sobe o cérebro sozinho. Desfazer: apagar o atalho.
@@ -85,14 +93,14 @@ def criar_atalho_spike(pasta: Path | None = None) -> Path:
         raise FileNotFoundError("Electron não instalado: rode `npm install` em desktop/")
     if not (RAIZ_PROJETO / "desktop" / "dist" / "index.html").exists():
         raise FileNotFoundError("Interface não compilada: rode `npm run build` em desktop/")
-    destino = (pasta or pasta_menu_iniciar()) / "Spike.AI.lnk"
+    destino = (pasta or pasta_menu_iniciar()) / "Zeus.AI.lnk"
     destino.parent.mkdir(parents=True, exist_ok=True)
     shell = comtypes.client.CreateObject("WScript.Shell", dynamic=True)
     atalho = shell.CreateShortcut(str(destino))
     atalho.TargetPath = str(eletron)
     atalho.Arguments = f'"{RAIZ_PROJETO / "desktop"}"'
     atalho.WorkingDirectory = str(RAIZ_PROJETO / "desktop")
-    atalho.Description = "Spike.AI: sua IA pessoal"
+    atalho.Description = "Zeus.AI: sua IA pessoal"
     icone = RAIZ_PROJETO / "desktop" / "electron" / "icone.ico"
     if icone.exists():
         atalho.IconLocation = str(icone)

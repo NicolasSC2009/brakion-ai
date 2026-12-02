@@ -55,11 +55,11 @@ class Assistente:
     ) -> None:
         """`servicos`: banco, agendador, apps e controle, repassados às skills.
 
-        `canal`: "voz" (respostas curtas, sem markdown) ou "chat" (app Spike.AI).
+        `canal`: "voz" (respostas curtas, sem markdown) ou "chat" (app Zeus.AI).
         """
         self.cfg = cfg
         self.canal = canal
-        # Texto acrescentado ao prompt a cada pergunta (ex.: o projeto aberto no Spike CODE).
+        # Texto acrescentado ao prompt a cada pergunta (ex.: o projeto aberto no Zeus CODE).
         self.contexto_extra = contexto_extra
         self.llm = llm
         self.registro = registro
@@ -162,7 +162,7 @@ class Assistente:
         turno: list[dict[str, Any]] = [{"role": "user", "content": texto}]
         # Só as ferramentas relevantes: economiza tokens (o Groq grátis tem 8 mil/min).
         if self.canal == "code":
-            # O registro do Spike CODE é pequeno e todo ele é relevante: sem roteador.
+            # O registro do Zeus CODE é pequeno e todo ele é relevante: sem roteador.
             oferecidas, detectadas = list(self.registro.listar()), set()
         else:
             oferecidas, detectadas = roteador.selecionar(
@@ -258,7 +258,7 @@ _MENSAGENS_GRUDADAS = re.compile(r"(?<=[.!?…])(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ])"
 def limpar_texto_llm(texto: str, canal: str = "voz") -> str:
     """Limpa artefatos do LLM antes de falar.
 
-    No canal "chat" (app Spike.AI) as quebras de linha são o markdown (listas,
+    No canal "chat" (app Zeus.AI) as quebras de linha são o markdown (listas,
     blocos de código): ali só tira espaços nas pontas e linhas em branco demais.
 
     - linhas sem nenhuma letra ("…", "...") e reticências repetidas;

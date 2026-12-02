@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="fundo" x1="512" y1="0" x2="512" y2="1024" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1C2436"/>
+      <stop offset="1" stop-color="#0B0F17"/>
+    </linearGradient>
+    <radialGradient id="brilho" cx="512" cy="500" r="420" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#6366F1" stop-opacity="0.38"/>
+      <stop offset="1" stop-color="#6366F1" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="raio" x1="6" y1="29" x2="27" y2="4" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#6366F1"/>
+      <stop offset="1" stop-color="#38BDF8"/>
+    </linearGradient>
+  </defs>
+  <rect x="32" y="32" width="960" height="960" rx="216" fill="url(#fundo)"/>
+  <rect x="32" y="32" width="960" height="960" rx="216" fill="url(#brilho)"/>
+  <rect x="38" y="38" width="948" height="948" rx="210" fill="none" stroke="#28334A" stroke-width="12"/>
+  <g transform="translate(104 101.5) scale(25.5)">
+    <path d="M6.5 4.5H26V8.2L19.4 13.9H24L12.9 23.4H25.8L23.6 27.7H6V24.1L12.6 18H8.2L19 8.8H6.5Z" fill="url(#raio)" stroke="url(#raio)" stroke-width="1.4" stroke-linejoin="round"/>
+  </g>
+</svg>

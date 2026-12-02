@@ -33,6 +33,8 @@ class RegistroComEventos:
         self._registro = registro
         self.emitir: Emitir | None = None
         self._contador = 0
+        # O que rodou na resposta atual (vai junto com a mensagem salva).
+        self.atividade: list[dict[str, Any]] = []
 
     def listar(self):
         return self._registro.listar()
@@ -55,6 +57,15 @@ class RegistroComEventos:
             }
         )
         resultado = await self._registro.executar(nome, argumentos, ctx)
+        self.atividade.append(
+            {
+                "id": id_,
+                "nome": nome,
+                "estado": "fim",
+                "ok": resultado.ok,
+                "mensagem": resultado.mensagem[:300],
+            }
+        )
         await self._avisar(
             {
                 "tipo": "ferramenta",
@@ -122,6 +133,7 @@ class SessaoChat:
     async def responder(self, texto: str, emitir: Emitir, confirmar: Confirmar) -> str:
         """Grava a pergunta, roda o cérebro e grava a resposta. Devolve a resposta."""
         self.registro.emitir = emitir
+        self.registro.atividade = []
         self._confirmar = confirmar
         partes: list[str] = []
         try:

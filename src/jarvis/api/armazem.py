@@ -1,4 +1,4 @@
-"""Conversas e mensagens do Spike.AI, em `data/spike.db`.
+"""Conversas e mensagens do Zeus.AI, em `data/spike.db`.
 
 Banco separado de propósito: o `data/jarvis.db` (fatos e lembretes) não muda de
 esquema. As versões do esquema ficam em `PRAGMA user_version`, para migrações futuras.
@@ -6,13 +6,14 @@ esquema. As versões do esquema ficam em `PRAGMA user_version`, para migrações
 
 from __future__ import annotations
 
+import json
 import sqlite3
 import threading
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-VERSAO_ESQUEMA = 3
+VERSAO_ESQUEMA = 4
 _ESQUEMA = """
 CREATE TABLE IF NOT EXISTS conversas (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -89,6 +90,7 @@ class Mensagem:
     conteudo: str
     criada: float
     status: str
+    ferramentas: list[dict] | None = None
 
     def para_json(self) -> dict:
         return asdict(self)
@@ -125,14 +127,19 @@ class Armazem:
     def _migrar(self) -> None:
         """Migrações só acrescentam: nenhuma apaga ou reescreve dados."""
         colunas = {linha["name"] for linha in self._con.execute("PRAGMA table_info(conversas)")}
-        # v2: conversas do Spike CODE (tipo "code") ligadas a um projeto (workspace).
+        # v2: conversas do Zeus CODE (tipo "code") ligadas a um projeto (workspace).
         if "tipo" not in colunas:
             self._con.execute("ALTER TABLE conversas ADD COLUMN tipo TEXT NOT NULL DEFAULT 'chat'")
         if "workspace" not in colunas:
             self._con.execute("ALTER TABLE conversas ADD COLUMN workspace TEXT")
-        # v3: conversas do chat ligadas a um projeto do Spike.AI.
+        # v3: conversas do chat ligadas a um projeto do Zeus.AI.
         if "projeto_id" not in colunas:
             self._con.execute("ALTER TABLE conversas ADD COLUMN projeto_id INTEGER")
+
+        # v4: ferramentas usadas em cada resposta (transparência no histórico).
+        colunas = {linha["name"] for linha in self._con.execute("PRAGMA table_info(mensagens)")}
+        if "ferramentas" not in colunas:
+            self._con.execute("ALTER TABLE mensagens ADD COLUMN ferramentas TEXT")
 
     def fechar(self) -> None:
         with self._trava:
@@ -309,14 +316,27 @@ class Armazem:
     # ---------- mensagens ----------
 
     def adicionar_mensagem(
-        self, conversa_id: int, papel: str, conteudo: str, status: str = "ok"
+        self,
+        conversa_id: int,
+        papel: str,
+        conteudo: str,
+        status: str = "ok",
+        ferramentas: list[dict] | None = None,
     ) -> Mensagem:
         agora = self._relogio()
         with self._trava, self._con:
             cursor = self._con.execute(
-                "INSERT INTO mensagens (conversa_id, papel, conteudo, criada, status) "
-                "VALUES (?, ?, ?, ?, ?)",
-                (conversa_id, papel, conteudo, agora, status),
+                "INSERT INTO mensagens "
+                "(conversa_id, papel, conteudo, criada, status, ferramentas) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (
+                    conversa_id,
+                    papel,
+                    conteudo,
+                    agora,
+                    status,
+                    json.dumps(ferramentas, ensure_ascii=False) if ferramentas else None,
+                ),
             )
             self._con.execute(
                 "UPDATE conversas SET atualizada = ? WHERE id = ?", (agora, conversa_id)
@@ -364,4 +384,5 @@ def _mensagem(linha: sqlite3.Row) -> Mensagem:
         conteudo=linha["conteudo"],
         criada=linha["criada"],
         status=linha["status"],
+        ferramentas=json.loads(linha["ferramentas"]) if linha["ferramentas"] else None,
     )

@@ -1,4 +1,4 @@
-# Decisões de arquitetura do Spike.AI
+# Decisões de arquitetura do Zeus.AI
 
 Cada decisão tem o porquê e o que foi descartado. Atualizar quando uma decisão mudar.
 
@@ -24,7 +24,7 @@ Cada decisão tem o porquê e o que foi descartado. Atualizar quando uma decisã
 
 ## D3 — Um cérebro só
 
-Hoje a voz roda no processo da bandeja. Na fase de voz do Spike.AI, a `SessaoVoz` passa a
+Hoje a voz roda no processo da bandeja. Na fase de voz do Zeus.AI, a `SessaoVoz` passa a
 rodar dentro do servidor (como o `ExecutorVoz` faz hoje na bandeja), e o app vira a
 interface. Até lá o `--app` da bandeja continua funcionando como sempre.
 
@@ -39,10 +39,10 @@ interface. Até lá o `--app` da bandeja continua funcionando como sempre.
 ## D5 — Front-end
 
 React 19 + TypeScript + Vite. CSS próprio com **design tokens** em variáveis CSS (as cores
-oficiais do Spike.AI), um arquivo por componente; sem Tailwind (menos dependências e os
+oficiais do Zeus.AI), um arquivo por componente; sem Tailwind (menos dependências e os
 tokens ficam explícitos). Ícones **Lucide**. Fonte **Inter** empacotada localmente
 (`@fontsource-variable/inter`, nada de CDN). Markdown com `react-markdown` + `remark-gfm` +
-`rehype-highlight`. Nas fases do Spike CODE: Monaco (editor e diff) e xterm.js.
+`rehype-highlight`. Nas fases do Zeus CODE: Monaco (editor e diff) e xterm.js.
 
 ## D6 — Segurança da comunicação
 
@@ -59,9 +59,9 @@ tokens ficam explícitos). Ícones **Lucide**. Fonte **Inter** empacotada localm
 
 ## D7 — Nome
 
-App: **Spike.AI**. O assistente passa a se apresentar como **Spike** (`assistente.nome`),
+App: **Zeus.AI**. O assistente passa a se apresentar como **Zeus** (`assistente.nome`),
 com "Jarvis" como apelido aceito. A frase de ativação continua **"Hey Jarvis"** até existir
-um modelo de wake word "Hey Spike" (exige treino próprio; ver auditoria).
+um modelo de wake word "Hey Zeus" (exige treino próprio; ver auditoria).
 
 ## D8 — Empacotamento (fase 10)
 

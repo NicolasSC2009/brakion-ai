@@ -1,4 +1,4 @@
-"""Servidor local do Spike.AI (FastAPI): `python -m jarvis --servidor`.
+"""Servidor local do Zeus.AI (FastAPI): `python -m jarvis --servidor`.
 
 Segurança (ver docs/SEGURANCA.md):
 - escuta só em 127.0.0.1, numa porta livre escolhida na hora;
@@ -15,6 +15,7 @@ import contextlib
 import hmac
 import json
 import logging
+import os
 import secrets
 import socket
 import sys
@@ -42,6 +43,7 @@ from jarvis.api.code import (
     registro_code,
 )
 from jarvis.api.projetos import contexto_do_projeto, criar_rotas_projetos
+from jarvis.api.voz import ControleVoz, criar_rotas_voz
 from jarvis.config import RAIZ_PROJETO, Config
 
 log = logging.getLogger(__name__)
@@ -69,6 +71,7 @@ class Estado:
         self.cfg = cfg
         self.dev = dev  # ServicoDev compartilhado: projetos e "projeto atual" das skills
         self.workspaces = Workspaces(lixeira)
+        self.voz = ControleVoz(cfg)
         # Nos testes: config, preferências, autostart e "abrir pasta" falsos.
         self.opcoes_ajustes: dict[str, Any] = {}
         self.token = token
@@ -148,7 +151,7 @@ def _token_ok(estado: Estado, recebido: str | None) -> bool:
 
 
 def criar_app(estado: Estado, pasta_interface: Path | None = PASTA_INTERFACE) -> FastAPI:
-    app = FastAPI(title="Spike.AI", version=VERSAO, docs_url=None, redoc_url=None)
+    app = FastAPI(title="Zeus.AI", version=VERSAO, docs_url=None, redoc_url=None)
     app.state.spike = estado
 
     @app.middleware("http")
@@ -187,8 +190,7 @@ def criar_app(estado: Estado, pasta_interface: Path | None = PASTA_INTERFACE) ->
             },
             "ferramentas": len(estado.registro.listar()),
             "memoria": {"disponivel": estado.banco is not None, "fatos": fatos},
-            # Verdade: a voz ainda roda no Jarvis da bandeja (--app), não neste servidor.
-            "voz": {"no_app": False, "observacao": "A voz continua no Jarvis da bandeja."},
+            "voz": estado.voz.para_json(),
         }
 
     # ------------------------------------------------------------ conversas
@@ -298,9 +300,7 @@ def criar_app(estado: Estado, pasta_interface: Path | None = PASTA_INTERFACE) ->
                 try:
                     area = estado.workspaces.obter(str(pedido.get("workspace", "")))
                 except HTTPException:
-                    await emitir(
-                        {"tipo": "erro", "detalhe": "Abra um projeto no Spike CODE antes."}
-                    )
+                    await emitir({"tipo": "erro", "detalhe": "Abra um projeto no Zeus CODE antes."})
                     return
             if conversa is None:
                 projeto_id = pedido.get("projeto_id") if canal == "chat" else None
@@ -361,7 +361,10 @@ def criar_app(estado: Estado, pasta_interface: Path | None = PASTA_INTERFACE) ->
                 )
                 return
             salva = estado.armazem.adicionar_mensagem(
-                conversa.id, "assistente", resposta or "(sem resposta)"
+                conversa.id,
+                "assistente",
+                resposta or "(sem resposta)",
+                ferramentas=sessao.registro.atividade,
             )
             await emitir({"tipo": "fim", "mensagem": salva.para_json()})
 
@@ -397,10 +400,11 @@ def criar_app(estado: Estado, pasta_interface: Path | None = PASTA_INTERFACE) ->
             if geracao is not None and not geracao.done():
                 geracao.cancel()
 
-    # ------------------------------------------------------------ Spike CODE
+    # ------------------------------------------------------------ Zeus CODE
 
     app.include_router(criar_rotas(estado, protegido))
     app.include_router(criar_rotas_projetos(estado, protegido))
+    app.include_router(criar_rotas_voz(estado, protegido))
     app.include_router(criar_rotas_ajustes(estado, protegido, **estado.opcoes_ajustes))
     criar_terminal(estado, app, lambda recebido: _token_ok(estado, recebido))
 
@@ -470,18 +474,26 @@ def executar_servidor(cfg: Config, porta: int = 0) -> int:
     from jarvis import winapi
     from jarvis.core.servicos import frase_do_lembrete
 
-    token = secrets.token_urlsafe(32)
+    # O Electron manda o token (assim ele religa o cérebro sem recarregar a tela). Sai do
+    # ambiente já: o terminal do CODE e os programas abertos não podem herdar.
+    token = os.environ.pop("SPIKE_TOKEN_SERVIDOR", "")
+    if len(token) < 32:
+        token = secrets.token_urlsafe(32)
     estado, servicos = montar_estado(cfg, token)
 
     async def avisar_lembrete(lembrete, atrasado: bool) -> None:
         frase = frase_do_lembrete(lembrete, atrasado, cfg.assistente.tratamento)
-        await asyncio.to_thread(winapi.notificar, "Spike.AI", frase)
+        await asyncio.to_thread(winapi.notificar, "Zeus.AI", frase)
 
     servicos.agendador.ao_disparar = avisar_lembrete
     app = criar_app(estado)
 
     soquete = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    soquete.bind(("127.0.0.1", porta))
+    try:
+        soquete.bind(("127.0.0.1", porta))
+    except OSError:
+        # Porta preferida ocupada (ex.: outro servidor aberto): usa uma livre.
+        soquete.bind(("127.0.0.1", 0))
     porta_real = soquete.getsockname()[1]
 
     config = uvicorn.Config(app, log_level="warning", access_log=False, lifespan="off")
@@ -495,11 +507,12 @@ def executar_servidor(cfg: Config, porta: int = 0) -> int:
         if servidor.started:
             # Uma linha JSON na saída: é assim que o app desktop descobre porta e token.
             print(json.dumps({"spike": "pronto", "porta": porta_real, "token": token}), flush=True)
-            log.info("Servidor do Spike.AI em 127.0.0.1:%d", porta_real)
+            log.info("Servidor do Zeus.AI em 127.0.0.1:%d", porta_real)
         try:
             await servir
         finally:
             agendador.cancel()
+            await asyncio.to_thread(estado.voz.desligar, 5)
 
     with contextlib.suppress(KeyboardInterrupt):
         asyncio.run(principal())

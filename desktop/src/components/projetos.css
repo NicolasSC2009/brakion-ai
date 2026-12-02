@@ -1,0 +1,255 @@
+.projetos,
+.ajustes {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--esp-6) var(--esp-5);
+}
+.projetos-coluna {
+  max-width: 920px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-5);
+}
+.projetos h1 {
+  margin: 0;
+  font-size: var(--texto-xl);
+  font-weight: 600;
+}
+.projetos h2 {
+  margin: 0 0 var(--esp-1);
+  font-size: var(--texto-lg);
+  font-weight: 600;
+}
+.projetos-topo {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-4);
+}
+.projetos-topo .botao {
+  margin-left: auto;
+}
+.abas-simples {
+  display: flex;
+  gap: 2px;
+}
+.abas-simples button {
+  height: 30px;
+  padding: 0 var(--esp-3);
+  border: 0;
+  border-radius: var(--raio-sm);
+  background: transparent;
+  color: var(--cor-texto-2);
+  font-size: var(--texto-sm);
+}
+.abas-simples button[aria-selected="true"] {
+  background: var(--cor-ativo);
+  color: var(--cor-texto);
+}
+.vazio-tela {
+  margin: var(--esp-5) auto;
+  color: var(--cor-texto-2);
+  font-size: var(--texto-sm);
+}
+.projetos-grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--esp-3);
+}
+.cartao-projeto {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: var(--esp-4);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-md);
+  background: var(--cor-superficie);
+  text-align: left;
+  transition: background var(--transicao);
+}
+.cartao-projeto:hover {
+  background: var(--cor-elevada);
+}
+.cartao-projeto strong {
+  margin-top: var(--esp-1);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.cartao-projeto p {
+  margin: 0;
+  color: var(--cor-texto-2);
+  font-size: var(--texto-sm);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.cartao-projeto small,
+.lista-simples small,
+.projeto-topo small {
+  color: var(--cor-texto-2);
+  font-size: var(--texto-xs);
+}
+.icone-projeto {
+  --tom: var(--cor-primaria);
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  padding: 7px;
+  border-radius: var(--raio-sm);
+  color: var(--tom);
+  background: color-mix(in srgb, var(--tom) 16%, transparent);
+}
+.cor-indigo {
+  --tom: #818cf8;
+}
+.cor-ciano {
+  --tom: var(--cor-ia);
+}
+.cor-verde {
+  --tom: var(--cor-sucesso);
+}
+.cor-ambar {
+  --tom: var(--cor-aviso);
+}
+.cor-coral {
+  --tom: var(--cor-perigo);
+}
+.cor-rosa {
+  --tom: #f472b6;
+}
+.cor-violeta {
+  --tom: #a78bfa;
+}
+.cor-cinza {
+  --tom: var(--cor-texto-2);
+}
+.voltar {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 6px;
+  padding: 4px 8px 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--cor-texto-2);
+  font-size: var(--texto-sm);
+}
+.voltar:hover {
+  color: var(--cor-texto);
+}
+.projeto-topo {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--esp-4);
+}
+.projeto-topo p {
+  margin: 2px 0 0;
+  color: var(--cor-texto-2);
+}
+.projeto-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--esp-2);
+}
+.secao-nota {
+  margin: 0 0 var(--esp-2);
+  color: var(--cor-texto-2);
+  font-size: var(--texto-sm);
+}
+.campo {
+  width: 100%;
+  padding: 8px var(--esp-3);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-md);
+  background: var(--cor-fundo);
+  color: var(--cor-texto);
+  font-size: var(--texto-sm);
+  outline: none;
+  resize: vertical;
+}
+.campo:focus {
+  border-color: var(--cor-primaria);
+}
+.linha-acoes {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--esp-2);
+  margin-top: var(--esp-2);
+}
+.lista-simples {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.lista-simples button {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  width: 100%;
+  padding: 9px var(--esp-2);
+  border: 0;
+  border-radius: var(--raio-sm);
+  background: transparent;
+  font-size: var(--texto-sm);
+  text-align: left;
+}
+.lista-simples button:hover:not(:disabled) {
+  background: var(--cor-hover);
+}
+.lista-simples button > span:not(.icone-projeto) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.form-projeto {
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-3);
+  margin-top: var(--esp-3);
+}
+.form-projeto label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--cor-texto-2);
+  font-size: var(--texto-sm);
+}
+.form-projeto .modal-acoes {
+  margin-top: var(--esp-2);
+}
+.campo-com-botao {
+  display: flex;
+  gap: var(--esp-2);
+}
+.grupo-opcoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.grupo-opcoes button {
+  display: grid;
+  place-items: center;
+  padding: 2px;
+  border: 1px solid transparent;
+  border-radius: var(--raio-sm);
+  background: transparent;
+}
+.grupo-opcoes button.escolhida {
+  border-color: var(--cor-texto);
+}
+.bolinha {
+  display: block;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--tom);
+}
+.modal .erro-form {
+  color: var(--cor-perigo);
+  font-size: var(--texto-sm);
+}

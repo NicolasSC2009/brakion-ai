@@ -4,7 +4,7 @@ import { apiCode } from "../api/cliente";
 import type { ProjetoConhecido } from "../api/tipos";
 import { Logo } from "../components/Logo";
 
-/** Tela inicial do Spike CODE: escolher a pasta do projeto. */
+/** Tela inicial do Zeus CODE: escolher a pasta do projeto. */
 export function AbrirProjeto({ abrindo, aoAbrir }: { abrindo: boolean; aoAbrir: (caminho: string) => void }) {
   const [projetos, setProjetos] = useState<ProjetoConhecido[]>([]);
   const [caminho, setCaminho] = useState("");
@@ -25,8 +25,8 @@ export function AbrirProjeto({ abrindo, aoAbrir }: { abrindo: boolean; aoAbrir: 
           <Logo tamanho={30} />
           <Code2 size={22} />
         </div>
-        <h1>Spike CODE</h1>
-        <p>Abra a pasta de um projeto para editar, conversar com o Spike sobre o código e usar o terminal.</p>
+        <h1>Zeus CODE</h1>
+        <p>Abra a pasta de um projeto para editar, conversar com o Zeus sobre o código e usar o terminal.</p>
         {window.spike ? (
           <button type="button" className="botao primario grande" onClick={escolher} disabled={abrindo}>
             <FolderOpen size={17} /> {abrindo ? "Abrindo…" : "Abrir pasta…"}

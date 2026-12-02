@@ -17,7 +17,7 @@ interface Props {
 
 /** Caixa de mensagem: Enter envia, Shift+Enter quebra linha, cresce com o texto. */
 export const Composer = forwardRef<ComposerRef, Props>(function Composer(
-  { gerando, desativado, aoEnviar, aoParar, placeholder = "Pergunte qualquer coisa ao Spike..." },
+  { gerando, desativado, aoEnviar, aoParar, placeholder = "Pergunte qualquer coisa ao Zeus..." },
   ref,
 ) {
   const [texto, setTexto] = useState("");
@@ -57,7 +57,7 @@ export const Composer = forwardRef<ComposerRef, Props>(function Composer(
         rows={1}
         maxLength={20000}
         placeholder={desativado ? "Esperando a conexão com o cérebro…" : placeholder}
-        aria-label="Mensagem para o Spike"
+        aria-label="Mensagem para o Zeus"
         onChange={(e) => setTexto(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
