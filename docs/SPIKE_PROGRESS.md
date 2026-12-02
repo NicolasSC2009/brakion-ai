@@ -9,12 +9,12 @@ Atualizado a cada etapa realmente concluída (testada), não quando o código é
 | 2. Arquitetura | Concluída | `DECISOES_ARQUITETURA.md`, `MAPA_ARQUITETURA.md`, `API_CONTRACTS.md` |
 | 3. Fundação do app | Concluída | Electron + React; design system; sidebar; home; barra de título própria |
 | 4. Integração (chat, memória, estado) | Concluída | chat com o cérebro real; ferramentas e confirmação na tela; memória real |
-| 4b. Voz no app | Parcial | ligar/desligar, descansar, falar e interromper pelo app; nasce desligada. Testada com executor falso e o aviso "bandeja aberta" ao vivo; falta ligar o microfone de verdade pelo app |
+| 4b. Voz no app | Concluída | ligar, descansar, acordar e desligar testados ao vivo com o microfone real; nasce desligada. Falta o usuário falar com ela pelo app |
 | 5. Zeus CODE | Concluída | explorador, Monaco com abas, chat com contexto, propostas com diff (aceitar/rejeitar, backup, conflito), terminal real, modos Consulta/Assistido |
 | 6. Projetos, artefatos, configurações, paleta | Parcial | projetos, configurações e paleta prontos; artefatos pendentes |
 | 7. Inicialização e encerramento | Concluída | porta fixa 47615, religa o cérebro sozinho sem recarregar a tela (até 2 vezes por minuto; religar testado ao vivo, com edição aberta ainda não) |
 | 8. Refinamento | Pendente | |
-| 9. Testes completos | Parcial | 675 testes Python + 9 do front; teste ao vivo de projetos, configurações, paleta, edição não salva e reinício do cérebro |
+| 9. Testes completos | Parcial | 677 testes Python + 9 do front; teste ao vivo de projetos, configurações, paleta, edição não salva e reinício do cérebro |
 | 10. Build / instalador | Pendente | hoje abre pelos atalhos da Área de Trabalho e do Menu Iniciar (Electron da pasta do projeto) |
 
 ## Critérios de aceitação
@@ -27,7 +27,7 @@ Atualizado a cada etapa realmente concluída (testada), não quando o código é
 | A04 | Conversas | CONCLUÍDO | `data/spike.db`; memória curta reconstruída ao reabrir (teste) |
 | A05 | Chat | CONCLUÍDO | cérebro real, testado ao vivo (Groq) |
 | A06 | Streaming | PARCIAL | o cérebro entrega a resposta inteira por rodada (ver API_CONTRACTS) |
-| A07 | Voz | PARCIAL | código e testes prontos; falta o teste com o microfone real pelo app |
+| A07 | Voz | CONCLUÍDO | controles testados ao vivo; só diz "desligada" quando a sessão terminou mesmo |
 | A08 | Memória | CONCLUÍDO | fatos reais do `jarvis.db`: ver, acrescentar, esquecer |
 | A09 | Projetos | CONCLUÍDO | criar, editar, notas, conversas do projeto, abrir no CODE/pasta, arquivar, excluir (criar e excluir testados ao vivo) |
 | A10 | Zeus CODE | CONCLUÍDO | testado no app com um projeto de demonstração |
@@ -39,7 +39,7 @@ Atualizado a cada etapa realmente concluída (testada), não quando o código é
 | A16 | Configurações | CONCLUÍDO | Aparência, Assistente, Voz, CODE, Sistema, Arquivadas |
 | A17 | Inicialização | CONCLUÍDO | sobe/encerra/religa o cérebro; erro com "Tentar de novo" |
 | A18 | Segurança | CONCLUÍDO (chat e CODE) | token, Host, sandbox, CSP, confirmação na tela, workspace confinado, propostas com backup (`SEGURANCA.md`) |
-| A19 | Testes | PARCIAL | `uv run pytest` (675), `npm test` em desktop (9), autoteste visual do Electron |
+| A19 | Testes | PARCIAL | `uv run pytest` (677), `npm test` em desktop (9), autoteste visual do Electron |
 | A20 | Instalação | PENDENTE | |
 
 ## Como continuar

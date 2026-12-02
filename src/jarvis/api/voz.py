@@ -116,19 +116,26 @@ class ControleVoz:
                 self._limpar()
                 return
             self.situacao = "desligando"
-        try:
-            executor.parar(espera_s)
-        finally:
-            if self.ativacao != "ativo":
-                # Desligou enquanto descansava: o processo volta à prioridade normal.
-                from jarvis.core.economia import _prioridade
-
-                _prioridade(False)
+        if not executor.parar(espera_s):
+            # Nunca dizer "desligada" com o microfone talvez aberto.
             with self._sync:
-                self._trava.soltar()
-                self._limpar()
-            del executor
-            gc.collect()  # devolve a memória dos modelos de voz
+                self._executor = executor
+                self.situacao = "erro"
+                self.erro = (
+                    "A voz não terminou de desligar e o microfone pode estar aberto. "
+                    "Feche este aviso para tentar de novo, ou feche o Zeus.AI."
+                )
+            return
+        if self.ativacao != "ativo":
+            # Desligou enquanto descansava: o processo volta à prioridade normal.
+            from jarvis.core.economia import _prioridade
+
+            _prioridade(False)
+        with self._sync:
+            self._trava.soltar()
+            self._limpar()
+        del executor
+        gc.collect()  # devolve a memória dos modelos de voz
 
     def comando(self, nome: str) -> bool:
         executor = self._executor
@@ -172,7 +179,8 @@ class ControleVoz:
 
     def _falhou(self, mensagem: str) -> None:
         self.desligar(5)
-        self.situacao, self.erro = "erro", mensagem
+        if self.situacao == "desligada":
+            self.situacao, self.erro = "erro", mensagem
 
 
 class LigarVoz(BaseModel):

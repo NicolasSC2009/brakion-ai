@@ -90,11 +90,16 @@ class ExecutorVoz:
         if self._loop is not None and self.sessao is not None and not self._loop.is_closed():
             self._loop.call_soon_threadsafe(funcao, *args)
 
-    def parar(self, espera_s: float = 5.0) -> None:
+    def parar(self, espera_s: float = 5.0) -> bool:
+        """Encerra a sessão; True só se a thread terminou mesmo (microfone fechado)."""
         self._parando.set()
+        if self.sessao is not None:
+            # A fala em andamento pode absorver o cancelamento: o laço confere isto.
+            self.sessao.encerrado = True
         if self._loop is not None and self._tarefa is not None and not self._loop.is_closed():
             self._loop.call_soon_threadsafe(self._tarefa.cancel)
         self._thread.join(timeout=espera_s)
+        return not self._thread.is_alive()
 
 
 def _sem_console() -> None:

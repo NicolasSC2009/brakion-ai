@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import threading
 import time
 
 from jarvis.api.voz import ControleVoz
@@ -29,8 +31,9 @@ class ExecutorFalso:
     def iniciar(self) -> None:
         self.eventos.publicar("estado", ("carregando", "ativo"))
 
-    def parar(self, espera_s: float) -> None:
+    def parar(self, espera_s: float) -> bool:
         self.parado = True
+        return not getattr(self, "teimoso", False)
 
     def chamar(self, funcao) -> None:
         funcao()
@@ -86,6 +89,49 @@ def test_se_desligar_por_voz_ou_erro_de_audio(cfg) -> None:
         while voz.situacao != situacao and time.monotonic() < fim:
             time.sleep(0.01)
         assert voz.situacao == situacao and criados[0].parado and not trava.presa
+
+
+def test_nunca_diz_desligada_se_a_sessao_nao_terminou(cfg) -> None:
+    voz, criados, trava = _montar(cfg)
+    voz.ligar()
+    criados[0].teimoso = True
+    voz.desligar()
+    assert voz.situacao == "erro" and "microfone" in voz.erro and trava.presa
+    criados[0].teimoso = False
+    voz.desligar()  # tentar de novo funciona
+    assert voz.situacao == "desligada" and not trava.presa
+
+
+def test_parar_vale_mesmo_se_a_fala_absorver_o_cancelamento(cfg, monkeypatch) -> None:
+    import asyncio
+
+    from jarvis.core.events import Barramento
+    from jarvis.ui.app import ExecutorVoz
+
+    class SessaoTeimosa:
+        encerrado = False
+        falando = threading.Event()
+
+        async def executar(self) -> None:
+            self.falando.set()
+            with contextlib.suppress(asyncio.CancelledError):
+                await asyncio.sleep(30)  # como a fala da saudação
+            while not self.encerrado:
+                await asyncio.sleep(0.01)
+
+    executor = ExecutorVoz(cfg, Barramento())
+    executor.sessao = SessaoTeimosa()
+    monkeypatch.setattr(executor, "_principal", lambda: _rodar_sessao(executor))
+    executor.iniciar()
+    assert SessaoTeimosa.falando.wait(3)
+    assert executor.parar(3) is True
+
+
+async def _rodar_sessao(executor) -> None:
+    import asyncio
+
+    executor._tarefa = asyncio.current_task()
+    await executor.sessao.executar()
 
 
 def test_comando_sem_voz_ligada(cfg) -> None:
