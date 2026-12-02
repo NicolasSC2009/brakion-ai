@@ -12,7 +12,7 @@ Atualizado a cada etapa realmente concluída (testada), não quando o código é
 | 4b. Voz no app | Parcial | ligar/desligar, descansar, falar e interromper pelo app; nasce desligada. Testada com executor falso e o aviso "bandeja aberta" ao vivo; falta ligar o microfone de verdade pelo app |
 | 5. Zeus CODE | Concluída | explorador, Monaco com abas, chat com contexto, propostas com diff (aceitar/rejeitar, backup, conflito), terminal real, modos Consulta/Assistido |
 | 6. Projetos, artefatos, configurações, paleta | Parcial | projetos, configurações e paleta prontos; artefatos pendentes |
-| 7. Inicialização e encerramento | Concluída | porta fixa 47615, religa o cérebro sozinho sem perder edições (até 2 vezes por minuto; testado ao vivo) |
+| 7. Inicialização e encerramento | Concluída | porta fixa 47615, religa o cérebro sozinho sem recarregar a tela (até 2 vezes por minuto; religar testado ao vivo, com edição aberta ainda não) |
 | 8. Refinamento | Pendente | |
 | 9. Testes completos | Parcial | 675 testes Python + 9 do front; teste ao vivo de projetos, configurações, paleta, edição não salva e reinício do cérebro |
 | 10. Build / instalador | Pendente | hoje abre pelos atalhos da Área de Trabalho e do Menu Iniciar (Electron da pasta do projeto) |
