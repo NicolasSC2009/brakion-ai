@@ -1,0 +1,52 @@
+/* Design tokens oficiais do Spike.AI. Toda cor da interface vem daqui. */
+:root {
+  /* Superfícies: a hierarquia vem dos níveis, não de sombras. */
+  --cor-fundo: #0b0f17; /* Obsidiana Suave */
+  --cor-superficie: #131926; /* Ardósia Escura: cards, sidebar */
+  --cor-elevada: #1c2436; /* Grafite Noturno: modais, mensagens do usuário */
+  --cor-borda: #28334a; /* Linha Sutil */
+
+  --cor-texto: #f1f5f9; /* Branco Gelo */
+  --cor-texto-2: #94a3b8; /* Cinza Névoa */
+
+  --cor-primaria: #6366f1; /* Índigo Elétrico: botões principais */
+  --cor-ia: #38bdf8; /* Ciano Inteligente: tudo que é "a IA agindo" */
+  --cor-sucesso: #34d399; /* Verde Menta */
+  --cor-aviso: #fbbf24; /* Âmbar Suave */
+  --cor-perigo: #f87171; /* Coral Suave */
+
+  /* Derivadas (transparências das cores oficiais) */
+  --cor-primaria-hover: #7577f4;
+  --cor-primaria-suave: rgb(99 102 241 / 14%);
+  --cor-ia-suave: rgb(56 189 248 / 12%);
+  --cor-perigo-suave: rgb(248 113 113 / 12%);
+  --cor-hover: rgb(241 245 249 / 5%);
+  --cor-ativo: rgb(241 245 249 / 8%);
+
+  /* Tipografia */
+  --fonte: "Inter Variable", "Segoe UI", system-ui, sans-serif;
+  --fonte-mono: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+  --texto-xs: 0.75rem;
+  --texto-sm: 0.8125rem;
+  --texto-md: 0.9375rem;
+  --texto-lg: 1.0625rem;
+  --texto-xl: 1.5rem;
+  --texto-2xl: 2rem;
+
+  /* Espaço e forma */
+  --esp-1: 4px;
+  --esp-2: 8px;
+  --esp-3: 12px;
+  --esp-4: 16px;
+  --esp-5: 24px;
+  --esp-6: 32px;
+  --raio-sm: 6px;
+  --raio-md: 10px;
+  --raio-lg: 16px;
+  --raio-pilula: 999px;
+
+  --transicao: 160ms cubic-bezier(0.2, 0, 0, 1);
+  --sidebar-largura: 264px;
+  --barra-titulo-altura: 36px;
+  --coluna-chat: 760px;
+}

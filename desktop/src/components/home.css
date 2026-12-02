@@ -1,0 +1,55 @@
+.home {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  padding: var(--esp-5);
+  overflow-y: auto;
+}
+.home-centro {
+  width: min(680px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--esp-5);
+  margin-bottom: 8vh;
+}
+.home-logo {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 20px;
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+}
+.home h1 {
+  margin: 0;
+  font-size: var(--texto-2xl);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  text-align: center;
+}
+.sugestoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--esp-2);
+}
+.sugestao {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--esp-2);
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-pilula);
+  background: transparent;
+  color: var(--cor-texto-2);
+  font-size: var(--texto-sm);
+  transition: color var(--transicao), border-color var(--transicao), background var(--transicao);
+}
+.sugestao:hover {
+  color: var(--cor-texto);
+  border-color: #3a4766;
+  background: var(--cor-hover);
+}

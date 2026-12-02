@@ -1,0 +1,42 @@
+.barra-titulo {
+  height: var(--barra-titulo-altura);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  flex-shrink: 0;
+  -webkit-app-region: drag; /* arrastar a janela por aqui */
+}
+.barra-titulo-texto {
+  font-size: var(--texto-xs);
+  color: var(--cor-texto-2);
+  max-width: 50%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.controles-janela {
+  position: absolute;
+  right: 0;
+  top: 0;
+  display: flex;
+  height: 100%;
+  -webkit-app-region: no-drag;
+}
+.controles-janela button {
+  width: 46px;
+  border: 0;
+  background: transparent;
+  color: var(--cor-texto-2);
+  display: grid;
+  place-items: center;
+  transition: background var(--transicao), color var(--transicao);
+}
+.controles-janela button:hover {
+  background: var(--cor-hover);
+  color: var(--cor-texto);
+}
+.controles-janela button.fechar:hover {
+  background: #c42b1c;
+  color: #fff;
+}

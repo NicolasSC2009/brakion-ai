@@ -72,6 +72,9 @@ def _ler_argumentos(argv: list[str] | None) -> argparse.Namespace:
     )
     parser.add_argument("--porta", type=int, default=0, help="porta do --servidor (0 = livre)")
     parser.add_argument(
+        "--atalho-spike", action="store_true", help="cria o atalho Spike.AI no Menu Iniciar"
+    )
+    parser.add_argument(
         "--calibrar-wake-word",
         action="store_true",
         help="mede a sua voz e o ambiente e sugere (e salva) o limiar do 'Hey Jarvis'",
@@ -247,6 +250,11 @@ def main(argv: list[str] | None = None) -> int:
         from jarvis.ui.app import executar_app
 
         return executar_app(cfg)
+    if args.atalho_spike:
+        from jarvis.core import autostart
+
+        print(f"Atalho criado: {autostart.criar_atalho_spike()}")
+        return 0
     if args.servidor:
         from jarvis.api.servidor import executar_servidor
 

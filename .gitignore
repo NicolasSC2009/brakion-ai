@@ -24,3 +24,10 @@ build/
 # Editores
 .vscode/
 .idea/
+
+# App desktop (Spike.AI)
+desktop/node_modules/
+desktop/dist/
+desktop/release/
+desktop/*.tsbuildinfo
+data/spike.db*

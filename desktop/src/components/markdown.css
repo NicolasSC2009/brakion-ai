@@ -1,0 +1,164 @@
+.markdown {
+  font-size: var(--texto-md);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.markdown > :first-child {
+  margin-top: 0;
+}
+.markdown > :last-child {
+  margin-bottom: 0;
+}
+.markdown p {
+  margin: 0 0 var(--esp-3);
+}
+.markdown h1,
+.markdown h2,
+.markdown h3,
+.markdown h4 {
+  margin: var(--esp-5) 0 var(--esp-2);
+  font-weight: 600;
+  line-height: 1.35;
+}
+.markdown h1 {
+  font-size: 1.35rem;
+}
+.markdown h2 {
+  font-size: 1.2rem;
+}
+.markdown h3 {
+  font-size: 1.05rem;
+}
+.markdown ul,
+.markdown ol {
+  margin: 0 0 var(--esp-3);
+  padding-left: 1.4em;
+}
+.markdown li {
+  margin: 2px 0;
+}
+.markdown li::marker {
+  color: var(--cor-texto-2);
+}
+.markdown strong {
+  font-weight: 600;
+}
+.markdown a {
+  color: var(--cor-ia);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.markdown blockquote {
+  margin: 0 0 var(--esp-3);
+  padding-left: var(--esp-3);
+  border-left: 3px solid var(--cor-borda);
+  color: var(--cor-texto-2);
+}
+.markdown hr {
+  border: 0;
+  border-top: 1px solid var(--cor-borda);
+  margin: var(--esp-5) 0;
+}
+.markdown :not(pre) > code {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--cor-elevada);
+  font-family: var(--fonte-mono);
+  font-size: 0.86em;
+}
+.markdown table {
+  width: 100%;
+  margin: 0 0 var(--esp-3);
+  border-collapse: collapse;
+  font-size: var(--texto-sm);
+}
+.markdown th,
+.markdown td {
+  padding: 8px 12px;
+  border: 1px solid var(--cor-borda);
+  text-align: left;
+}
+.markdown th {
+  background: var(--cor-superficie);
+  font-weight: 600;
+}
+
+.bloco-codigo {
+  margin: 0 0 var(--esp-3);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-md);
+  background: #0e131d;
+  overflow: hidden;
+}
+.bloco-codigo-topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 6px 4px 14px;
+  background: var(--cor-superficie);
+  border-bottom: 1px solid var(--cor-borda);
+  font-size: var(--texto-xs);
+  color: var(--cor-texto-2);
+}
+.bloco-codigo pre {
+  margin: 0;
+  padding: var(--esp-3) var(--esp-4);
+  overflow-x: auto;
+  font-family: var(--fonte-mono);
+  font-size: 0.84rem;
+  line-height: 1.6;
+}
+.botao-copiar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--raio-sm);
+  background: transparent;
+  color: var(--cor-texto-2);
+  font-size: var(--texto-xs);
+}
+.botao-copiar:hover {
+  background: var(--cor-hover);
+  color: var(--cor-texto);
+}
+
+/* Destaque de sintaxe (classes do highlight.js) nas cores do Spike.AI */
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-built_in {
+  color: #a5b4fc;
+}
+.hljs-string,
+.hljs-attr,
+.hljs-template-tag {
+  color: #6ee7b7;
+}
+.hljs-number,
+.hljs-literal {
+  color: #fcd34d;
+}
+.hljs-title,
+.hljs-title.function_,
+.hljs-section {
+  color: #7dd3fc;
+}
+.hljs-comment,
+.hljs-quote {
+  color: #64748b;
+  font-style: italic;
+}
+.hljs-type,
+.hljs-class .hljs-title {
+  color: #f0abfc;
+}
+.hljs-variable,
+.hljs-params {
+  color: #e2e8f0;
+}
+.hljs-meta,
+.hljs-symbol {
+  color: #fda4af;
+}

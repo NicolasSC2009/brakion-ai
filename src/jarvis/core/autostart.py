@@ -63,3 +63,38 @@ def desativar(pasta: Path | None = None) -> bool:
         destino.unlink()
         return True
     return False
+
+
+# ----------------------------------------------------------- Spike.AI no Menu Iniciar
+
+
+def pasta_menu_iniciar() -> Path:
+    return Path(os.environ["APPDATA"]) / "Microsoft" / "Windows" / "Start Menu" / "Programs"
+
+
+def criar_atalho_spike(pasta: Path | None = None) -> Path:
+    """Atalho "Spike.AI" no Menu Iniciar, abrindo o app desktop (Electron do projeto).
+
+    Enquanto não existe instalador (fase 10), o app roda direto da pasta `desktop/`:
+    o Electron sobe o cérebro sozinho. Desfazer: apagar o atalho.
+    """
+    import comtypes.client
+
+    eletron = RAIZ_PROJETO / "desktop" / "node_modules" / "electron" / "dist" / "electron.exe"
+    if not eletron.exists():
+        raise FileNotFoundError("Electron não instalado: rode `npm install` em desktop/")
+    if not (RAIZ_PROJETO / "desktop" / "dist" / "index.html").exists():
+        raise FileNotFoundError("Interface não compilada: rode `npm run build` em desktop/")
+    destino = (pasta or pasta_menu_iniciar()) / "Spike.AI.lnk"
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    shell = comtypes.client.CreateObject("WScript.Shell", dynamic=True)
+    atalho = shell.CreateShortcut(str(destino))
+    atalho.TargetPath = str(eletron)
+    atalho.Arguments = f'"{RAIZ_PROJETO / "desktop"}"'
+    atalho.WorkingDirectory = str(RAIZ_PROJETO / "desktop")
+    atalho.Description = "Spike.AI: sua IA pessoal"
+    icone = RAIZ_PROJETO / "desktop" / "electron" / "icone.ico"
+    if icone.exists():
+        atalho.IconLocation = str(icone)
+    atalho.Save()
+    return destino

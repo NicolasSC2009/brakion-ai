@@ -1,28 +1,60 @@
 # Progresso do Spike.AI
 
 Atualizado a cada etapa realmente concluída (testada), não quando o código é escrito.
+Última atualização: 01/12/2026.
 
 | Fase | Status | Observação |
 |---|---|---|
 | 1. Auditoria | Concluída | `AUDITORIA_SPIKE.md`, `INVENTARIO_FUNCIONALIDADES.md` |
-| 2. Arquitetura | Concluída | `DECISOES_ARQUITETURA.md`, `MAPA_ARQUITETURA.md` |
-| 3. Fundação do app | Em andamento | |
-| 4. Integração (chat, memória, estado) | Em andamento | |
-| 4b. Voz no app | Pendente | a voz continua na bandeja (`--app`) |
+| 2. Arquitetura | Concluída | `DECISOES_ARQUITETURA.md`, `MAPA_ARQUITETURA.md`, `API_CONTRACTS.md` |
+| 3. Fundação do app | Concluída | Electron + React; design system; sidebar; home; barra de título própria |
+| 4. Integração (chat, memória, estado) | Concluída | chat com o cérebro real; ferramentas e confirmação na tela; memória real |
+| 4b. Voz no app | Pendente | a voz continua no Jarvis da bandeja (`--app`) |
 | 5. Spike CODE | Pendente | |
-| 6. Projetos, artefatos, pesquisa, paleta | Pendente | |
-| 7. Inicialização e encerramento | Pendente | |
+| 6. Projetos, artefatos, configurações, paleta | Pendente | procura (Ctrl+K) já existe |
+| 7. Inicialização e encerramento | Parcial | o app sobe e encerra o cérebro (sem órfãos); falta religar sozinho se cair |
 | 8. Refinamento | Pendente | |
-| 9. Testes completos | Pendente | |
-| 10. Build / instalador | Pendente | |
+| 9. Testes completos | Parcial | 631 testes Python + 6 do front; teste ao vivo de chat, ferramentas, confirmação, memória e busca |
+| 10. Build / instalador | Pendente | hoje abre pelo atalho do Menu Iniciar (Electron da pasta do projeto) |
 
-## Próximas tarefas
+## Critérios de aceitação
 
-- Servidor local (`jarvis.api`) com conversas, streaming, confirmação e memória.
-- App Electron com design system, sidebar, home e chat ligado ao servidor.
+| ID | Requisito | Estado | Evidência |
+|---|---|---|---|
+| A01 | Aplicativo desktop | CONCLUÍDO | janela própria sem moldura; abre pelo Menu Iniciar (testado pelo `.lnk`) |
+| A02 | Identidade visual | CONCLUÍDO | tokens oficiais em `desktop/src/styles/tokens.css` |
+| A03 | Sidebar | CONCLUÍDO | recolhível, redimensionável, estado persistente, recentes com menu |
+| A04 | Conversas | CONCLUÍDO | `data/spike.db`; memória curta reconstruída ao reabrir (teste) |
+| A05 | Chat | CONCLUÍDO | cérebro real, testado ao vivo (Groq) |
+| A06 | Streaming | PARCIAL | o cérebro entrega a resposta inteira por rodada (ver API_CONTRACTS) |
+| A07 | Voz | PENDENTE | continua na bandeja |
+| A08 | Memória | CONCLUÍDO | fatos reais do `jarvis.db`: ver, acrescentar, esquecer |
+| A09 | Projetos | PENDENTE | |
+| A10–A14 | Spike CODE (editor, arquivos, diff, terminal) | PENDENTE | |
+| A15 | Artefatos | PENDENTE | |
+| A16 | Configurações | PARCIAL | sidebar e janela persistem; falta a tela de configurações |
+| A17 | Inicialização | PARCIAL | sobe/encerra o cérebro; erro com "Tentar de novo"; falta religar sozinho |
+| A18 | Segurança | CONCLUÍDO para o chat | token, Host, sandbox, CSP, confirmação na tela (`SEGURANCA.md`) |
+| A19 | Testes | PARCIAL | `uv run pytest` (631), `npm test` em desktop (6) |
+| A20 | Instalação | PENDENTE | |
 
-## Problemas identificados
+## Como continuar
 
-## Problemas corrigidos
+1. Abrir: Menu Iniciar → **Spike.AI** (ou `npx electron .` em `desktop/`). Para recriar o atalho:
+   `uv run python -m jarvis --atalho-spike`.
+2. Desenvolver a interface: `uv run python -m jarvis --servidor --porta 8765`, depois em `desktop/`
+   `SPIKE_PORTA=8765 SPIKE_TOKEN=<token da linha do servidor> npm run dev` → `http://127.0.0.1:5173`.
+3. Depois de mudar a interface: `npm run build` em `desktop/` (o app usa `desktop/dist`).
+4. Próxima fase sugerida: **Spike CODE** (explorador, Monaco, abas, diff com aceitar/rejeitar,
+   terminal com pywinpty + xterm.js), reaproveitando `jarvis/dev` (projetos, git, tarefas, programador).
 
-## Bloqueios
+## Problemas identificados e corrigidos nesta etapa
+
+- A limpeza de texto da voz juntava tudo numa linha e quebrava o markdown no chat → limpeza por canal.
+- Teste do WebSocket abria duas conexões (erro do teste, não do servidor) → corrigido.
+
+## Pendências conhecidas
+
+- Atividade das ferramentas aparece durante a resposta, mas não fica salva no histórico.
+- Ícone próprio do app (`electron/icone.ico`) ainda não existe; usa o do Electron.
+- Se o cérebro cair com o app aberto, aparece a tela de erro com "Tentar de novo" (não religa sozinho).

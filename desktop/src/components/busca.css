@@ -1,0 +1,78 @@
+.busca {
+  align-self: start;
+  margin-top: 14vh;
+  width: min(600px, calc(100vw - 48px));
+  background: var(--cor-elevada);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-lg);
+  overflow: hidden;
+  animation: subir 140ms ease-out;
+}
+.busca-campo {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  padding: 0 var(--esp-4);
+  height: 52px;
+  border-bottom: 1px solid var(--cor-borda);
+  color: var(--cor-texto-2);
+}
+.busca-campo input {
+  flex: 1;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--cor-texto);
+  font-size: var(--texto-lg);
+}
+.busca-campo kbd {
+  font-family: var(--fonte);
+  font-size: var(--texto-xs);
+  padding: 2px 6px;
+  border: 1px solid var(--cor-borda);
+  border-radius: 4px;
+}
+.busca-resultados {
+  max-height: 50vh;
+  overflow-y: auto;
+  padding: var(--esp-2);
+}
+.busca-resultados h4 {
+  margin: var(--esp-2) var(--esp-2) var(--esp-1);
+  font-size: var(--texto-xs);
+  font-weight: 500;
+  color: var(--cor-texto-2);
+}
+.busca-dica {
+  margin: var(--esp-3);
+  color: var(--cor-texto-2);
+  font-size: var(--texto-sm);
+}
+.busca-item {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  width: 100%;
+  padding: 9px var(--esp-3);
+  border: 0;
+  border-radius: var(--raio-sm);
+  background: transparent;
+  font-size: var(--texto-sm);
+  text-align: left;
+}
+.busca-item svg {
+  flex-shrink: 0;
+  color: var(--cor-texto-2);
+}
+.busca-item span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.busca-item small {
+  color: var(--cor-texto-2);
+}
+.busca-item.selecionado {
+  background: var(--cor-ativo);
+}

@@ -1,0 +1,11 @@
+.app {
+  display: flex;
+  height: 100%;
+}
+.principal {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--cor-fundo);
+}

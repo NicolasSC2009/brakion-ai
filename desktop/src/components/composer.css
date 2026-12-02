@@ -1,0 +1,67 @@
+.composer {
+  width: 100%;
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-lg);
+  padding: var(--esp-3) var(--esp-3) var(--esp-2) var(--esp-4);
+  transition: border-color var(--transicao);
+}
+.composer:focus-within {
+  border-color: #3a4766;
+}
+.composer.desativado {
+  opacity: 0.75;
+}
+.composer textarea {
+  width: 100%;
+  min-height: 28px;
+  max-height: 240px;
+  resize: none;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-size: var(--texto-md);
+  line-height: 1.5;
+}
+.composer textarea::placeholder {
+  color: var(--cor-texto-2);
+}
+.composer-barra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: var(--esp-1);
+}
+.composer-dica {
+  font-size: var(--texto-xs);
+  color: var(--cor-texto-2);
+  opacity: 0;
+  transition: opacity var(--transicao);
+}
+.composer:focus-within .composer-dica {
+  opacity: 0.8;
+}
+.botao-enviar {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  border-radius: var(--raio-md);
+  background: var(--cor-primaria);
+  color: #fff;
+  transition: background var(--transicao), opacity var(--transicao);
+}
+.botao-enviar:hover:not(:disabled) {
+  background: var(--cor-primaria-hover);
+}
+.botao-enviar:disabled {
+  background: var(--cor-elevada);
+  color: var(--cor-texto-2);
+  cursor: default;
+}
+.botao-enviar.parar {
+  background: var(--cor-elevada);
+  color: var(--cor-texto);
+  border: 1px solid var(--cor-borda);
+}

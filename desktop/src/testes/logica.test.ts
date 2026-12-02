@@ -1,0 +1,63 @@
+import { createElement } from "react";
+import { describe, expect, it } from "vitest";
+import { atrasoReconexao } from "../api/chat";
+import type { Conversa, Saude } from "../api/tipos";
+import { textoDe } from "../components/Markdown";
+import { situacao } from "../components/StatusCerebro";
+import { grupoDeTempo, horaCurta } from "../lib/tempo";
+import { ordenarConversas } from "../lib/useSpike";
+
+const agora = new Date(2026, 11, 1, 15, 0); // 01/12/2026 15:00
+const seg = (d: Date) => d.getTime() / 1000;
+
+describe("grupos de tempo da sidebar", () => {
+  it("separa hoje, ontem, semana, mês e meses antigos", () => {
+    expect(grupoDeTempo(seg(new Date(2026, 11, 1, 8)), agora)).toBe("Hoje");
+    expect(grupoDeTempo(seg(new Date(2026, 10, 30, 23)), agora)).toBe("Ontem");
+    expect(grupoDeTempo(seg(new Date(2026, 10, 27)), agora)).toBe("Últimos 7 dias");
+    expect(grupoDeTempo(seg(new Date(2026, 10, 10)), agora)).toBe("Últimos 30 dias");
+    expect(grupoDeTempo(seg(new Date(2026, 7, 5)), agora)).toBe("agosto de 2026");
+  });
+  it("hora curta: horário se for hoje, data se não", () => {
+    expect(horaCurta(seg(new Date(2026, 11, 1, 9, 5)), agora)).toBe("09:05");
+    expect(horaCurta(seg(new Date(2026, 10, 12)), agora)).toMatch(/^12 de nov/);
+  });
+});
+
+describe("ordem das conversas", () => {
+  const c = (id: number, atualizada: number, fixada = false): Conversa => ({
+    id,
+    titulo: `c${id}`,
+    criada: 0,
+    atualizada,
+    fixada,
+    arquivada: false,
+  });
+  it("fixadas primeiro, depois a mais recente", () => {
+    const ordem = ordenarConversas([c(1, 10), c(2, 30), c(3, 5, true), c(4, 20)]).map((x) => x.id);
+    expect(ordem).toEqual([3, 2, 4, 1]);
+  });
+});
+
+describe("estado do cérebro na sidebar", () => {
+  const saude = (pronto: boolean) => ({ assistente: "Spike", cerebro: { pronto } }) as unknown as Saude;
+  it("não mostra verde sem conexão nem sem cérebro", () => {
+    expect(situacao("reconectando", saude(true)).cor).toBe("aviso");
+    expect(situacao("conectado", null).cor).toBe("aviso");
+    expect(situacao("conectado", saude(false))).toEqual({ cor: "perigo", texto: "Sem cérebro disponível" });
+    expect(situacao("conectado", saude(true))).toEqual({ cor: "sucesso", texto: "Spike pronto" });
+  });
+});
+
+describe("reconexão", () => {
+  it("espera cresce e para em 10 s", () => {
+    expect([0, 1, 2, 3, 10].map(atrasoReconexao)).toEqual([500, 1000, 2000, 4000, 10000]);
+  });
+});
+
+describe("copiar código", () => {
+  it("extrai o texto de elementos aninhados", () => {
+    const no = createElement("code", null, "x = ", createElement("span", null, "1"), "\n");
+    expect(textoDe(no)).toBe("x = 1\n");
+  });
+});

@@ -1,0 +1,102 @@
+.memoria {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--esp-6) var(--esp-5);
+}
+.memoria-coluna {
+  max-width: var(--coluna-chat);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-4);
+}
+.memoria h1 {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+  margin: 0 0 var(--esp-2);
+  font-size: var(--texto-xl);
+  font-weight: 600;
+}
+.memoria h1 svg {
+  color: var(--cor-ia);
+}
+.memoria header p {
+  margin: 0;
+  color: var(--cor-texto-2);
+  font-size: var(--texto-sm);
+}
+.memoria-novo {
+  display: flex;
+  gap: var(--esp-2);
+}
+.memoria-novo input,
+.memoria-filtro {
+  flex: 1;
+  height: 38px;
+  padding: 0 var(--esp-3);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-md);
+  background: var(--cor-superficie);
+  outline: none;
+}
+.memoria-novo input:focus,
+.memoria-filtro:focus-within {
+  border-color: var(--cor-primaria);
+}
+.memoria-novo .botao {
+  height: 38px;
+}
+.memoria-filtro {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+  color: var(--cor-texto-2);
+}
+.memoria-filtro input {
+  flex: 1;
+  border: 0;
+  outline: none;
+  background: transparent;
+}
+.memoria-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-md);
+  background: var(--cor-superficie);
+}
+.memoria-lista li {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-3);
+  padding: 12px var(--esp-4);
+  border-bottom: 1px solid var(--cor-borda);
+}
+.memoria-lista li:last-child {
+  border-bottom: 0;
+}
+.memoria-lista li span {
+  flex: 1;
+}
+.memoria-lista li button {
+  border: 0;
+  background: transparent;
+  color: var(--cor-texto-2);
+  padding: 4px;
+  border-radius: var(--raio-sm);
+  opacity: 0;
+}
+.memoria-lista li:hover button,
+.memoria-lista li button:focus-visible {
+  opacity: 1;
+}
+.memoria-lista li button:hover {
+  color: var(--cor-perigo);
+  background: var(--cor-perigo-suave);
+}
+.memoria-vazia {
+  color: var(--cor-texto-2);
+  font-size: var(--texto-sm);
+}

@@ -1,0 +1,193 @@
+.conversa {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.conversa-rolagem {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--esp-5) var(--esp-5) var(--esp-4);
+}
+.conversa-coluna {
+  max-width: var(--coluna-chat);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-5);
+}
+.carregando-conversa {
+  color: var(--cor-texto-2);
+  text-align: center;
+  font-size: var(--texto-sm);
+}
+
+.msg-usuario {
+  display: flex;
+  justify-content: flex-end;
+}
+.msg-usuario .balao {
+  max-width: 85%;
+  padding: 10px 16px;
+  background: var(--cor-elevada);
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-lg);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.msg-ia {
+  display: flex;
+  gap: var(--esp-3);
+}
+.msg-ia-avatar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--cor-superficie);
+  border: 1px solid var(--cor-borda);
+}
+.msg-ia-avatar.ativo {
+  border-color: rgb(56 189 248 / 45%);
+  animation: respirar 1.8s ease-in-out infinite;
+}
+.msg-ia-corpo {
+  flex: 1;
+  min-width: 0;
+  padding-top: 3px;
+}
+.msg-acoes {
+  display: flex;
+  gap: var(--esp-1);
+  margin-top: var(--esp-1);
+  opacity: 0;
+  transition: opacity var(--transicao);
+}
+.msg-ia:hover .msg-acoes,
+.msg-acoes:focus-within {
+  opacity: 1;
+}
+.erro-msg {
+  display: flex;
+  align-items: center;
+  gap: var(--esp-2);
+  margin: 0;
+  color: var(--cor-perigo);
+}
+
+.pensando-texto {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0 0;
+  color: var(--cor-texto-2);
+  font-size: var(--texto-sm);
+}
+.pensando-texto .segundos {
+  font-size: var(--texto-xs);
+  opacity: 0.7;
+}
+.pontos-ia {
+  display: inline-flex;
+  gap: 4px;
+}
+.pontos-ia i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--cor-ia);
+  animation: pulsar 1.2s ease-in-out infinite;
+}
+.pontos-ia i:nth-child(2) {
+  animation-delay: 0.15s;
+  background: #6d8ef5;
+}
+.pontos-ia i:nth-child(3) {
+  animation-delay: 0.3s;
+  background: var(--cor-primaria);
+}
+
+.ferramenta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 6px;
+  padding: 5px 12px;
+  border-radius: var(--raio-pilula);
+  border: 1px solid var(--cor-borda);
+  background: var(--cor-superficie);
+  font-size: var(--texto-xs);
+}
+.ferramenta-chave {
+  color: var(--cor-texto-2);
+}
+.ferramenta.rodando {
+  border-color: rgb(56 189 248 / 40%);
+  color: var(--cor-ia);
+}
+.ferramenta.ok svg:nth-child(2) {
+  color: var(--cor-sucesso);
+}
+.ferramenta.falhou svg:nth-child(2) {
+  color: var(--cor-perigo);
+}
+.ferramenta-nome {
+  font-weight: 500;
+  white-space: nowrap;
+}
+.ferramenta-resultado {
+  color: var(--cor-texto-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.voltar-ao-fim {
+  position: absolute;
+  left: 50%;
+  bottom: 132px;
+  transform: translateX(-50%);
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--cor-borda);
+  background: var(--cor-elevada);
+  color: var(--cor-texto);
+  animation: aparecer 140ms ease-out;
+}
+.conversa-entrada {
+  padding: 0 var(--esp-5) var(--esp-4);
+}
+.conversa-entrada .composer {
+  max-width: var(--coluna-chat);
+  margin: 0 auto;
+}
+
+@keyframes pulsar {
+  0%,
+  100% {
+    opacity: 0.3;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes respirar {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(56 189 248 / 0%);
+  }
+  50% {
+    box-shadow: 0 0 0 4px rgb(56 189 248 / 12%);
+  }
+}

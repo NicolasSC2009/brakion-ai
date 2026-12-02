@@ -10,6 +10,22 @@ o projeto não usa marcas, falas, vozes ou sons de nenhum personagem ou franquia
 > dia a dia (apps, sites, volume e mídia, clima, lembretes, memória, ditado, tela e sistema),
 > mini-jogos por voz e um agente que joga sozinho o Dino do Chrome.
 
+## Spike.AI: o app desktop (em construção)
+
+O assistente agora se chama **Spike** e ganhou um app próprio, o **Spike.AI** (pasta `desktop/`,
+Electron + React). O cérebro continua sendo este projeto: o app conversa com ele por um servidor
+local (`python -m jarvis --servidor`, só em 127.0.0.1, com token). A frase de ativação da voz
+continua "Hey Jarvis" (não existe modelo pronto de "Hey Spike").
+
+- **Abrir:** Menu Iniciar → Spike.AI (o app liga o cérebro sozinho e o desliga ao fechar).
+  Recriar o atalho: `uv run python -m jarvis --atalho-spike`.
+- **Já funciona:** conversas com histórico salvo (`data/spike.db`), respostas com markdown e
+  código, ferramentas do computador visíveis na conversa, confirmação de ações sensíveis na tela,
+  memória (ver, acrescentar, esquecer), procura (`Ctrl+K`), nova conversa (`Ctrl+N`).
+- **Ainda não:** voz dentro do app (continua na bandeja), Spike CODE, projetos, artefatos,
+  configurações e instalador.
+- Documentação: `docs/` (auditoria, arquitetura, decisões, contratos da API, segurança, progresso).
+
 ## O que ele sabe fazer
 
 | Área | Exemplos | Observações |
