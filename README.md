@@ -22,8 +22,11 @@ continua "Hey Jarvis" (não existe modelo pronto de "Hey Spike").
 - **Já funciona:** conversas com histórico salvo (`data/spike.db`), respostas com markdown e
   código, ferramentas do computador visíveis na conversa, confirmação de ações sensíveis na tela,
   memória (ver, acrescentar, esquecer), procura (`Ctrl+K`), nova conversa (`Ctrl+N`).
-- **Ainda não:** voz dentro do app (continua na bandeja), Spike CODE, projetos, artefatos,
-  configurações e instalador.
+- **Spike CODE** (`Ctrl+Shift+C`): abre a pasta de um projeto com explorador, editor (Monaco) com abas,
+  terminal de verdade e um chat que conhece o projeto. Quando você pede uma mudança, o Spike prepara
+  uma **proposta**: você vê o diff e aceita ou rejeita; nada é gravado antes (e o arquivo anterior
+  fica guardado em `data/backups/`). Modo Consulta: ele só analisa.
+- **Ainda não:** voz dentro do app (continua na bandeja), projetos, artefatos, configurações e instalador.
 - Documentação: `docs/` (auditoria, arquitetura, decisões, contratos da API, segurança, progresso).
 
 ## O que ele sabe fazer

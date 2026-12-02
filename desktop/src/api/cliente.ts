@@ -1,11 +1,24 @@
 // HTTP com o servidor local. O token vem do Electron (preload); em desenvolvimento,
 // o proxy do Vite já acrescenta o cabeçalho.
-import type { Conversa, Fato, Mensagem, ResultadoBusca, Saude } from "./tipos";
+import type {
+  ArquivoLido,
+  Conversa,
+  Fato,
+  ItemArvore,
+  Mensagem,
+  ProjetoConhecido,
+  Proposta,
+  ResultadoBusca,
+  Saude,
+  Shell,
+  Workspace,
+} from "./tipos";
 
 declare const __SPIKE_TOKEN_DEV__: string;
 
 interface PonteElectron {
   token: () => string;
+  escolherPasta: () => Promise<string | null>;
   janela: { minimizar: () => void; maximizar: () => void; fechar: () => void };
   abrirLink: (url: string) => void;
 }
@@ -63,4 +76,34 @@ export const api = {
   lembrar: (texto: string) =>
     pedir<Fato>("/api/memoria", { method: "POST", body: JSON.stringify({ texto }) }),
   esquecer: (id: number) => pedir<void>(`/api/memoria/${id}`, { method: "DELETE" }),
+};
+
+// ---------------------------------------------------------------- Spike CODE
+
+
+const ws = (id: string) => `/api/code/${encodeURIComponent(id)}`;
+const q = (caminho: string) => `caminho=${encodeURIComponent(caminho)}`;
+
+export const apiCode = {
+  projetos: () => pedir<ProjetoConhecido[]>("/api/code/projetos"),
+  shells: () => pedir<Shell[]>("/api/code/shells"),
+  abrir: (caminho: string) =>
+    pedir<Workspace>("/api/code/workspaces", { method: "POST", body: JSON.stringify({ caminho }) }),
+  arvore: (id: string, caminho = "") => pedir<ItemArvore[]>(`${ws(id)}/arvore?${q(caminho)}`),
+  ler: (id: string, caminho: string) => pedir<ArquivoLido>(`${ws(id)}/arquivo?${q(caminho)}`),
+  salvar: (id: string, caminho: string, conteudo: string, versao: string | null) =>
+    pedir<{ versao: string }>(`${ws(id)}/arquivo`, {
+      method: "PUT",
+      body: JSON.stringify({ caminho, conteudo, versao }),
+    }),
+  criar: (id: string, caminho: string, tipo: "arquivo" | "pasta") =>
+    pedir<ItemArvore>(`${ws(id)}/criar`, { method: "POST", body: JSON.stringify({ caminho, tipo }) }),
+  renomear: (id: string, de: string, para: string) =>
+    pedir<ItemArvore>(`${ws(id)}/renomear`, { method: "POST", body: JSON.stringify({ de, para }) }),
+  excluir: (id: string, caminho: string) => pedir<void>(`${ws(id)}/arquivo?${q(caminho)}`, { method: "DELETE" }),
+  buscar: (id: string, termo: string) => pedir<string[]>(`${ws(id)}/buscar?q=${encodeURIComponent(termo)}`),
+  propostas: (id: string) => pedir<Proposta[]>(`${ws(id)}/propostas`),
+  conversaDoProjeto: (id: string) => pedir<Conversa[]>(`${ws(id)}/conversas`),
+  decidir: (id: string, proposta: number, acao: "aceitar" | "rejeitar") =>
+    pedir<Proposta>(`${ws(id)}/propostas/${proposta}/${acao}`, { method: "POST" }),
 };

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { BarraTitulo } from "./components/BarraTitulo";
+import { CodeView } from "./code/CodeView";
 import { Busca } from "./components/Busca";
 import type { ComposerRef } from "./components/Composer";
 import { Conversa } from "./components/Conversa";
@@ -19,6 +20,14 @@ export function App() {
 
   useEffect(() => localStorage.setItem("spike.recolhida", recolhida ? "1" : "0"), [recolhida]);
 
+  const [codeVisitado, setCodeVisitado] = useState(false);
+  // No CODE a barra lateral se recolhe sozinha (o editor precisa do espaço); dá para reabrir.
+  const [lateralNoCode, setLateralNoCode] = useState(false);
+  const abrirCode = () => {
+    setCodeVisitado(true);
+    setTela("code");
+  };
+
   const novaConversa = () => {
     spike.novaConversa();
     setTela("chat");
@@ -31,6 +40,9 @@ export function App() {
       if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "n") {
         e.preventDefault();
         novaConversa();
+      } else if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "c") {
+        e.preventDefault();
+        abrirCode();
       } else if (e.ctrlKey && !e.shiftKey && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setBuscando(true);
@@ -42,7 +54,11 @@ export function App() {
 
   const desconectado = spike.estadoConexao !== "conectado";
   const titulo =
-    tela === "memoria" ? "Memória · Spike.AI" : spike.conversaAtiva ? `${spike.conversaAtiva.titulo} · Spike.AI` : "Spike.AI";
+    tela === "code"
+      ? "Spike CODE · Spike.AI"
+      : tela === "memoria"
+        ? "Memória · Spike.AI"
+        : spike.conversaAtiva ? `${spike.conversaAtiva.titulo} · Spike.AI` : "Spike.AI";
 
   useEffect(() => {
     document.title = titulo;
@@ -61,13 +77,14 @@ export function App() {
         conversas={spike.conversas}
         ativa={spike.ativa}
         tela={tela}
-        recolhida={recolhida}
+        recolhida={tela === "code" ? !lateralNoCode : recolhida}
         saude={spike.saude}
         estadoConexao={spike.estadoConexao}
-        aoAlternar={() => setRecolhida((r) => !r)}
+        aoAlternar={() => (tela === "code" ? setLateralNoCode((v) => !v) : setRecolhida((r) => !r))}
         aoNova={novaConversa}
         aoProcurar={() => setBuscando(true)}
         aoMemoria={() => setTela("memoria")}
+        aoCode={abrirCode}
         aoAbrir={(id) => {
           setTela("chat");
           void spike.abrir(id);
@@ -76,8 +93,16 @@ export function App() {
         aoExcluir={(id) => void spike.excluirConversa(id)}
       />
       <main className="principal">
-        <BarraTitulo titulo={tela === "chat" ? (spike.conversaAtiva?.titulo ?? "") : "Memória"} />
-        {tela === "memoria" ? (
+        <BarraTitulo
+          titulo={tela === "chat" ? (spike.conversaAtiva?.titulo ?? "") : tela === "code" ? "Spike CODE" : "Memória"}
+        />
+        {/* O CODE fica montado depois da 1ª visita: abas, edições e terminal não se perdem. */}
+        {codeVisitado && (
+          <div className="tela-code" style={{ display: tela === "code" ? "flex" : "none" }}>
+            <CodeView avisar={spike.avisar} />
+          </div>
+        )}
+        {tela === "code" ? null : tela === "memoria" ? (
           <Memoria avisar={spike.avisar} />
         ) : spike.ativa === null && spike.mensagens.length === 0 && spike.geracao === null ? (
           <Home gerando={false} {...propsComposer} />

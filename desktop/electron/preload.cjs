@@ -15,5 +15,6 @@ contextBridge.exposeInMainWorld("spike", {
     fechar: () => ipcRenderer.send("spike:fechar"),
   },
   abrirLink: (url) => ipcRenderer.send("spike:abrirLink", url),
+  escolherPasta: () => ipcRenderer.invoke("spike:escolherPasta"),
   tentarDeNovo: () => ipcRenderer.send("spike:tentar"),
 });

@@ -1,7 +1,7 @@
 // Processo principal do Spike.AI (Electron).
 // Sobe o cérebro (python -m jarvis --servidor), espera ele anunciar porta e token, e
 // abre a interface servida por ele. Ao fechar, encerra o servidor (sem processos órfãos).
-const { app, BrowserWindow, ipcMain, shell } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, shell } = require("electron");
 const { spawn, execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -107,6 +107,33 @@ function criarJanela() {
   janela.webContents.on("will-navigate", (evento, url) => {
     if (!servidor || !url.startsWith(`http://127.0.0.1:${servidor.porta}/`)) evento.preventDefault();
   });
+
+  if (process.env.SPIKE_AUTOTESTE) {
+    // Autoteste com roteiro (só com a variável definida; nunca no uso normal):
+    // [{ "js": "código na página", "espera": ms, "captura": "arquivo.png" }, ...]
+    const passos = JSON.parse(fs.readFileSync(process.env.SPIKE_AUTOTESTE, "utf-8"));
+    let rodou = false;
+    janela.webContents.on("did-finish-load", async () => {
+      if (rodou || !servidor || !janela.webContents.getURL().startsWith("http")) return;
+      rodou = true;
+      for (const passo of passos) {
+        try {
+          if (passo.js) {
+            const r = await janela.webContents.executeJavaScript(passo.js, true);
+            if (r !== undefined) console.log(`[autoteste] ${String(r).slice(0, 400)}`);
+          }
+        } catch (erro) {
+          console.log(`[autoteste] erro: ${erro.message}`);
+        }
+        await new Promise((ok) => setTimeout(ok, passo.espera || 500));
+        if (passo.captura) {
+          const imagem = await janela.webContents.capturePage();
+          fs.writeFileSync(passo.captura, imagem.toPNG());
+        }
+      }
+      app.quit();
+    });
+  }
 
   if (process.env.SPIKE_CAPTURA) {
     // Autoteste: tira um print da interface carregada e fecha (usado nos testes).
@@ -223,6 +250,15 @@ ipcMain.on("spike:maximizar", () => (janela?.isMaximized() ? janela.unmaximize()
 ipcMain.on("spike:fechar", () => janela?.close());
 ipcMain.on("spike:abrirLink", (_evento, url) => {
   if (typeof url === "string" && /^https?:\/\//i.test(url)) shell.openExternal(url);
+});
+ipcMain.handle("spike:escolherPasta", async (evento) => {
+  // Só a nossa interface pode abrir o seletor; quem escolhe a pasta é você.
+  if (!daNossaPagina(evento) || !janela) return null;
+  const resultado = await dialog.showOpenDialog(janela, {
+    title: "Abrir projeto no Spike CODE",
+    properties: ["openDirectory"],
+  });
+  return resultado.canceled ? null : resultado.filePaths[0];
 });
 ipcMain.on("spike:tentar", () => {
   if (servidor) encerrarServidor(servidor.processo);

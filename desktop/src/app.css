@@ -9,3 +9,9 @@
   flex-direction: column;
   background: var(--cor-fundo);
 }
+
+.tela-code {
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}

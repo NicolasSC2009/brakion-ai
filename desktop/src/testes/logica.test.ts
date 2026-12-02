@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { describe, expect, it } from "vitest";
 import { atrasoReconexao } from "../api/chat";
+import { contarLinhas } from "../code/diff";
 import type { Conversa, Saude } from "../api/tipos";
 import { textoDe } from "../components/Markdown";
 import { situacao } from "../components/StatusCerebro";
@@ -59,5 +60,15 @@ describe("copiar código", () => {
   it("extrai o texto de elementos aninhados", () => {
     const no = createElement("code", null, "x = ", createElement("span", null, "1"), "\n");
     expect(textoDe(no)).toBe("x = 1\n");
+  });
+});
+
+describe("contagem do diff", () => {
+  it("conta linhas acrescentadas e removidas", () => {
+    expect(contarLinhas(["a", "b", "c"].join("\n"), ["a", "B", "c", "d"].join("\n"))).toEqual({
+      adicionadas: 2,
+      removidas: 1,
+    });
+    expect(contarLinhas("", ["x", "y"].join("\n"))).toEqual({ adicionadas: 2, removidas: 1 });
   });
 });

@@ -97,7 +97,7 @@ export function Conversa({ mensagens, carregando, geracao, conversaId, composer,
   );
 }
 
-function Pensando({ geracao }: { geracao: Geracao }) {
+export function Pensando({ geracao }: { geracao: Geracao }) {
   const [segundos, setSegundos] = useState(0);
   useEffect(() => {
     const t = setInterval(() => setSegundos(Math.floor((Date.now() - geracao.inicio) / 1000)), 500);
@@ -143,7 +143,7 @@ const NOMES_FERRAMENTA: Record<string, string> = {
 };
 
 /** O que o Spike está fazendo no computador: sempre visível, nunca escondido. */
-function AtividadeFerramenta({ ferramenta: f }: { ferramenta: Ferramenta }) {
+export function AtividadeFerramenta({ ferramenta: f }: { ferramenta: Ferramenta }) {
   const rotulo = NOMES_FERRAMENTA[f.nome] ?? f.nome.replaceAll("_", " ");
   const icone =
     f.estado === "inicio" ? (

@@ -35,3 +35,17 @@
 
 O mesmo de antes (README, seção Privacidade): o texto das conversas vai para o provedor de LLM em
 uso (Groq/Gemini; com o Ollama, nada sai). O app não acrescenta nenhum serviço externo.
+
+## Spike CODE
+
+| Proteção | Como |
+|---|---|
+| A IA não sai do projeto | todo caminho é relativo e confinado à pasta aberta; raiz de disco, Windows, Program Files e a pasta do usuário inteira não abrem como projeto |
+| A IA não grava nada sozinha | `propor_alteracao` e `criar_arquivo` só criam **propostas**; o arquivo muda quando você clica em Aceitar no diff |
+| Nada é perdido | antes de aplicar, o arquivo anterior vai para `data/backups/`; se ele mudou depois da proposta, ela vira "conflito" e não é aplicada |
+| Salvar não atropela mudanças de fora | cada arquivo aberto tem uma versão (hash); salvar com versão velha dá 409 e o app pergunta (recarregar ou sobrescrever) |
+| Excluir é reversível | vai para a Lixeira, com confirmação |
+| Segredos fora da IA | `.env`, chaves e credenciais nunca são lidos pelo agente, nem se você anexar |
+| Modo Consulta | o agente só lê e responde; as ferramentas de proposta recusam |
+| Comandos | o agente só roda as tarefas do projeto (lista fechada: testes, build, lint; arriscadas com confirmação) e o git das skills (sem push). Ele **não** digita no terminal |
+| Terminal | é seu: um PowerShell/CMD real na pasta do projeto, aberto só pela interface (mesmo token); fechar o painel encerra o processo |

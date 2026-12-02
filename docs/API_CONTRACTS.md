@@ -65,3 +65,33 @@ Servidor → app, na ordem em que acontecem:
 **Streaming:** o cérebro guarda o texto de cada rodada e entrega a resposta inteira (decisão da F4
 para descartar rascunhos que o gpt-oss escreve antes de chamar ferramentas; custa 0,1–0,3 s no
 Groq). O app mostra o estado real (pensando, ferramentas) e não simula digitação.
+
+## Spike CODE
+
+Todas exigem o mesmo token. `{ws}` é o id curto do projeto aberto (devolvido ao abrir).
+Caminhos são sempre **relativos ao projeto**; `..`, absolutos e links que saem da pasta dão 400.
+
+| Método e rota | Corpo | Resposta |
+|---|---|---|
+| `GET /api/code/projetos` | | projetos achados no PC (`{nome, caminho}`) |
+| `GET /api/code/shells` | | shells disponíveis (`powershell`, `pwsh`, `cmd`) |
+| `POST /api/code/workspaces` | `{caminho}` absoluto | `{id, nome, raiz}`; recusa raiz de disco, pastas do sistema e a pasta do usuário inteira (400) |
+| `GET /api/code/{ws}/arvore?caminho=` | | itens de UMA pasta (`{nome, caminho, tipo, pesada}`); `.git` escondida; `node_modules` etc. marcadas como pesadas |
+| `GET /api/code/{ws}/arquivo?caminho=` | | `{caminho, conteudo, versao, linguagem, tamanho}`; `conteudo: null` + `motivo` para binário, não UTF-8 ou > 2 MB |
+| `PUT /api/code/{ws}/arquivo` | `{caminho, conteudo, versao}` | `{versao}` nova; **409** se o arquivo mudou no disco desde a `versao` lida (nada é gravado) |
+| `POST /api/code/{ws}/criar` | `{caminho, tipo: arquivo\|pasta}` | item (201) / 409 se existe |
+| `POST /api/code/{ws}/renomear` | `{de, para}` | item / 409 se o destino existe |
+| `DELETE /api/code/{ws}/arquivo?caminho=` | | 204; vai para a **Lixeira** |
+| `GET /api/code/{ws}/buscar?q=&modo=nome\|texto` | | caminhos, ou `{caminho, linha, texto}` |
+| `GET /api/code/{ws}/propostas` | | propostas da IA (`{id, caminho, original, novo, resumo, estado}`) |
+| `POST /api/code/{ws}/propostas/{id}/aceitar` | | aplica com backup em `data/backups/`; estado `conflito` se o arquivo mudou depois da proposta |
+| `POST /api/code/{ws}/propostas/{id}/rejeitar` | | descarta |
+| `GET /api/code/{ws}/conversas` | | conversas do CODE deste projeto (não aparecem na sidebar do chat) |
+
+**Chat do CODE:** o mesmo `/ws/chat`, com campos a mais no `enviar`:
+`{"canal": "code", "workspace": "<ws>", "modo": "consulta"|"assistido", "contexto": ["arquivos anexados"], "arquivo_aberto": "src/x.py"}`.
+Arquivos de segredo anexados são ignorados.
+
+**Terminal `/ws/terminal`:** 1ª mensagem `{"tipo":"autenticar","token":..,"workspace":..,"shell":"powershell"|"pwsh"|"cmd","cols":..,"rows":..}`
+→ `{"tipo":"pronto","shell","pasta"}`. Depois: app manda `{"tipo":"entrada","dados"}` e `{"tipo":"tamanho","cols","rows"}`;
+o servidor manda `{"tipo":"saida","dados"}` e, ao fechar, `{"tipo":"saiu","codigo"}`.

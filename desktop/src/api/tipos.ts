@@ -7,6 +7,8 @@ export interface Conversa {
   atualizada: number;
   fixada: boolean;
   arquivada: boolean;
+  tipo?: "chat" | "code";
+  workspace?: string | null;
 }
 
 export interface Mensagem {
@@ -67,3 +69,51 @@ export type EventoChat =
   | { tipo: "erro"; detalhe: string; conversa_id?: number; mensagem?: Mensagem };
 
 export type EstadoConexao = "conectando" | "conectado" | "reconectando" | "desconectado";
+
+// ---------------------------------------------------------------- Spike CODE
+
+export interface Workspace {
+  id: string;
+  nome: string;
+  raiz: string;
+}
+
+export interface ItemArvore {
+  nome: string;
+  caminho: string; // relativo, com "/"
+  tipo: "pasta" | "arquivo";
+  pesada: boolean;
+}
+
+export interface ArquivoLido {
+  caminho: string;
+  tamanho: number;
+  linguagem: string;
+  conteudo: string | null;
+  versao: string | null;
+  motivo?: string;
+}
+
+export interface Proposta {
+  id: number;
+  caminho: string;
+  novo: string;
+  original: string | null;
+  resumo: string;
+  versao_base: string | null;
+  estado: "pendente" | "aceita" | "rejeitada" | "conflito";
+  novo_arquivo: boolean;
+  backup: string | null;
+}
+
+export interface ProjetoConhecido {
+  nome: string;
+  caminho: string;
+}
+
+export interface Shell {
+  id: string;
+  nome: string;
+}
+
+export type ModoCode = "consulta" | "assistido";

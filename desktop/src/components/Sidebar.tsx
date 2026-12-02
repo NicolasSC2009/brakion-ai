@@ -1,6 +1,7 @@
 import {
   Archive,
   Brain,
+  Code2,
   MoreHorizontal,
   PanelLeftClose,
   PanelLeftOpen,
@@ -22,7 +23,7 @@ import "./sidebar.css";
 const LARGURA_MIN = 220;
 const LARGURA_MAX = 420;
 
-export type Tela = "chat" | "memoria";
+export type Tela = "chat" | "memoria" | "code";
 
 interface Props {
   conversas: Conversa[];
@@ -35,6 +36,7 @@ interface Props {
   aoNova: () => void;
   aoProcurar: () => void;
   aoMemoria: () => void;
+  aoCode: () => void;
   aoAbrir: (id: number) => void;
   aoMudar: (id: number, mudanca: Partial<Pick<Conversa, "titulo" | "fixada" | "arquivada">>) => void;
   aoExcluir: (id: number) => void;
@@ -75,6 +77,9 @@ export function Sidebar(props: Props) {
         <BotaoIcone dica="Procurar (Ctrl+K)" lado="direita" onClick={props.aoProcurar}>
           <Search size={18} />
         </BotaoIcone>
+        <BotaoIcone dica="Spike CODE (Ctrl+Shift+C)" lado="direita" onClick={props.aoCode}>
+          <Code2 size={18} />
+        </BotaoIcone>
         <BotaoIcone dica="Memória" lado="direita" onClick={props.aoMemoria}>
           <Brain size={18} />
         </BotaoIcone>
@@ -112,6 +117,13 @@ export function Sidebar(props: Props) {
         </button>
         <button type="button" className="item-nav" onClick={props.aoProcurar}>
           <Search size={17} /> Procurar <kbd>Ctrl K</kbd>
+        </button>
+        <button
+          type="button"
+          className={`item-nav ${tela === "code" ? "ativo" : ""}`}
+          onClick={props.aoCode}
+        >
+          <Code2 size={17} /> Spike CODE <kbd>Ctrl ⇧ C</kbd>
         </button>
         <button
           type="button"
