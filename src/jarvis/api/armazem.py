@@ -12,7 +12,7 @@ import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-VERSAO_ESQUEMA = 2
+VERSAO_ESQUEMA = 3
 _ESQUEMA = """
 CREATE TABLE IF NOT EXISTS conversas (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -31,6 +31,18 @@ CREATE TABLE IF NOT EXISTS mensagens (
     status TEXT NOT NULL DEFAULT 'ok' CHECK (status IN ('ok', 'interrompida', 'erro'))
 );
 CREATE INDEX IF NOT EXISTS idx_mensagens_conversa ON mensagens (conversa_id, id);
+CREATE TABLE IF NOT EXISTS projetos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    nome TEXT NOT NULL,
+    descricao TEXT NOT NULL DEFAULT '',
+    icone TEXT NOT NULL DEFAULT 'folder',
+    cor TEXT NOT NULL DEFAULT 'indigo',
+    caminho TEXT,
+    notas TEXT NOT NULL DEFAULT '',
+    criado REAL NOT NULL,
+    acessado REAL NOT NULL,
+    arquivado INTEGER NOT NULL DEFAULT 0
+);
 """
 TITULO_PADRAO = "Nova conversa"
 
@@ -45,6 +57,25 @@ class Conversa:
     arquivada: bool
     tipo: str = "chat"
     workspace: str | None = None
+    projeto_id: int | None = None
+
+    def para_json(self) -> dict:
+        return asdict(self)
+
+
+@dataclass(frozen=True)
+class Projeto:
+    id: int
+    nome: str
+    descricao: str
+    icone: str
+    cor: str
+    caminho: str | None
+    notas: str
+    criado: float
+    acessado: float
+    arquivado: bool
+    conversas: int = 0
 
     def para_json(self) -> dict:
         return asdict(self)
@@ -99,6 +130,9 @@ class Armazem:
             self._con.execute("ALTER TABLE conversas ADD COLUMN tipo TEXT NOT NULL DEFAULT 'chat'")
         if "workspace" not in colunas:
             self._con.execute("ALTER TABLE conversas ADD COLUMN workspace TEXT")
+        # v3: conversas do chat ligadas a um projeto do Spike.AI.
+        if "projeto_id" not in colunas:
+            self._con.execute("ALTER TABLE conversas ADD COLUMN projeto_id INTEGER")
 
     def fechar(self) -> None:
         with self._trava:
@@ -107,14 +141,18 @@ class Armazem:
     # ---------- conversas ----------
 
     def criar_conversa(
-        self, titulo: str = TITULO_PADRAO, tipo: str = "chat", workspace: str | None = None
+        self,
+        titulo: str = TITULO_PADRAO,
+        tipo: str = "chat",
+        workspace: str | None = None,
+        projeto_id: int | None = None,
     ) -> Conversa:
         agora = self._relogio()
         with self._trava, self._con:
             cursor = self._con.execute(
-                "INSERT INTO conversas (titulo, criada, atualizada, tipo, workspace) "
-                "VALUES (?, ?, ?, ?, ?)",
-                (titulo, agora, agora, tipo, workspace),
+                "INSERT INTO conversas (titulo, criada, atualizada, tipo, workspace, projeto_id) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (titulo, agora, agora, tipo, workspace, projeto_id),
             )
         return self.obter_conversa(cursor.lastrowid)  # type: ignore[return-value]
 
@@ -129,12 +167,16 @@ class Armazem:
         limite: int = 200,
         tipo: str = "chat",
         workspace: str | None = None,
+        projeto_id: int | None = None,
     ) -> list[Conversa]:
         sql = "SELECT * FROM conversas WHERE arquivada = ? AND tipo = ?"
         valores: list = [int(arquivadas), tipo]
         if workspace is not None:
             sql += " AND workspace = ?"
             valores.append(workspace)
+        if projeto_id is not None:
+            sql += " AND projeto_id = ?"
+            valores.append(projeto_id)
         with self._trava:
             linhas = self._con.execute(
                 sql + " ORDER BY fixada DESC, atualizada DESC LIMIT ?", (*valores, limite)
@@ -147,8 +189,13 @@ class Armazem:
         titulo: str | None = None,
         fixada: bool | None = None,
         arquivada: bool | None = None,
+        projeto_id: object = ...,
     ) -> Conversa | None:
+        """`projeto_id`: omitido = não muda; None = tira do projeto; número = move."""
         campos, valores = [], []
+        if projeto_id is not ...:
+            campos.append("projeto_id = ?")
+            valores.append(projeto_id)
         if titulo is not None:
             campos.append("titulo = ?")
             valores.append(titulo.strip()[:120] or TITULO_PADRAO)
@@ -181,6 +228,83 @@ class Armazem:
                 (padrao, padrao, limite),
             ).fetchall()
         return [_conversa(linha) for linha in linhas]
+
+    # ---------- projetos ----------
+
+    def criar_projeto(
+        self,
+        nome: str,
+        descricao: str = "",
+        icone: str = "folder",
+        cor: str = "indigo",
+        caminho: str | None = None,
+    ) -> Projeto:
+        agora = self._relogio()
+        with self._trava, self._con:
+            cursor = self._con.execute(
+                "INSERT INTO projetos (nome, descricao, icone, cor, caminho, criado, acessado) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (nome.strip(), descricao.strip(), icone, cor, caminho, agora, agora),
+            )
+        return self.obter_projeto(cursor.lastrowid)  # type: ignore[return-value]
+
+    def _projeto(self, linha: sqlite3.Row) -> Projeto:
+        conversas = self._con.execute(
+            "SELECT COUNT(*) FROM conversas WHERE projeto_id = ?", (linha["id"],)
+        ).fetchone()[0]
+        return Projeto(
+            id=linha["id"],
+            nome=linha["nome"],
+            descricao=linha["descricao"],
+            icone=linha["icone"],
+            cor=linha["cor"],
+            caminho=linha["caminho"],
+            notas=linha["notas"],
+            criado=linha["criado"],
+            acessado=linha["acessado"],
+            arquivado=bool(linha["arquivado"]),
+            conversas=conversas,
+        )
+
+    def obter_projeto(self, id_: int) -> Projeto | None:
+        with self._trava:
+            linha = self._con.execute("SELECT * FROM projetos WHERE id = ?", (id_,)).fetchone()
+            return self._projeto(linha) if linha else None
+
+    def listar_projetos(self, arquivados: bool = False) -> list[Projeto]:
+        with self._trava:
+            linhas = self._con.execute(
+                "SELECT * FROM projetos WHERE arquivado = ? ORDER BY acessado DESC",
+                (int(arquivados),),
+            ).fetchall()
+            return [self._projeto(linha) for linha in linhas]
+
+    def atualizar_projeto(self, id_: int, **campos) -> Projeto | None:
+        permitidos = {"nome", "descricao", "icone", "cor", "caminho", "notas", "arquivado"}
+        mudancas = {k: v for k, v in campos.items() if k in permitidos}
+        if "arquivado" in mudancas:
+            mudancas["arquivado"] = int(bool(mudancas["arquivado"]))
+        if mudancas:
+            sql = ", ".join(f"{k} = ?" for k in mudancas)
+            with self._trava, self._con:
+                self._con.execute(
+                    f"UPDATE projetos SET {sql} WHERE id = ?", (*mudancas.values(), id_)
+                )
+        return self.obter_projeto(id_)
+
+    def tocar_projeto(self, id_: int) -> None:
+        """Marca o último acesso (a lista mostra os usados há menos tempo primeiro)."""
+        with self._trava, self._con:
+            self._con.execute(
+                "UPDATE projetos SET acessado = ? WHERE id = ?", (self._relogio(), id_)
+            )
+
+    def excluir_projeto(self, id_: int) -> bool:
+        """Apaga o projeto. As conversas dele NÃO são apagadas: só deixam de estar nele."""
+        with self._trava, self._con:
+            self._con.execute("UPDATE conversas SET projeto_id = NULL WHERE projeto_id = ?", (id_,))
+            cursor = self._con.execute("DELETE FROM projetos WHERE id = ?", (id_,))
+        return cursor.rowcount > 0
 
     # ---------- mensagens ----------
 
@@ -228,6 +352,7 @@ def _conversa(linha: sqlite3.Row) -> Conversa:
         arquivada=bool(linha["arquivada"]),
         tipo=linha["tipo"],
         workspace=linha["workspace"],
+        projeto_id=linha["projeto_id"],
     )
 
 

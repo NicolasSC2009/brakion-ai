@@ -28,6 +28,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from jarvis.api.ajustes import criar_rotas_ajustes
 from jarvis.api.armazem import TITULO_PADRAO, Armazem, titulo_da_mensagem
 from jarvis.api.chat import Confirmacoes, SessaoChat
 from jarvis.api.code import (
@@ -40,6 +41,7 @@ from jarvis.api.code import (
     projeto_do_workspace,
     registro_code,
 )
+from jarvis.api.projetos import contexto_do_projeto, criar_rotas_projetos
 from jarvis.config import RAIZ_PROJETO, Config
 
 log = logging.getLogger(__name__)
@@ -67,6 +69,8 @@ class Estado:
         self.cfg = cfg
         self.dev = dev  # ServicoDev compartilhado: projetos e "projeto atual" das skills
         self.workspaces = Workspaces(lixeira)
+        # Nos testes: config, preferências, autostart e "abrir pasta" falsos.
+        self.opcoes_ajustes: dict[str, Any] = {}
         self.token = token
         self.armazem = armazem
         self.criar_assistente = criar_assistente
@@ -76,10 +80,25 @@ class Estado:
         self.sessoes: OrderedDict[int, SessaoChat] = OrderedDict()
         self.hosts_permitidos: set[str] = {"127.0.0.1", "localhost", "testserver"}
 
-    def sessao(self, conversa_id: int, canal: str = "chat") -> SessaoChat:
+    def sessao(
+        self, conversa_id: int, canal: str = "chat", projeto_id: int | None = None
+    ) -> SessaoChat:
         sessao = self.sessoes.get(conversa_id)
         if sessao is None:
-            if canal == "code":
+            if canal == "chat" and projeto_id is not None:
+                # Conversa de um projeto: o contexto dele (relido a cada pergunta, as
+                # notas podem mudar) vai junto no prompt.
+                sessao = SessaoChat(
+                    conversa_id,
+                    self.armazem,
+                    self.criar_assistente,
+                    self.registro,
+                    self.cfg.memoria.max_trocas,
+                    contexto_extra=lambda: contexto_do_projeto(
+                        self.armazem.obter_projeto(projeto_id)
+                    ),
+                )
+            elif canal == "code":
                 guarda: dict[str, SessaoChat] = {}
                 sessao = SessaoChat(
                     conversa_id,
@@ -117,6 +136,7 @@ class MudancaConversa(BaseModel):
     titulo: str | None = Field(default=None, max_length=120)
     fixada: bool | None = None
     arquivada: bool | None = None
+    projeto_id: int | None = None  # só vale se vier no corpo (null = tira do projeto)
 
 
 class NovoFato(BaseModel):
@@ -183,8 +203,14 @@ def criar_app(estado: Estado, pasta_interface: Path | None = PASTA_INTERFACE) ->
 
     @app.patch("/api/conversas/{conversa_id}", dependencies=protegido)
     def mudar(conversa_id: int, corpo: MudancaConversa) -> dict:
+        extra = {}
+        if "projeto_id" in corpo.model_fields_set:
+            if corpo.projeto_id is not None and not estado.armazem.obter_projeto(corpo.projeto_id):
+                raise HTTPException(404, "projeto não encontrado")
+            extra["projeto_id"] = corpo.projeto_id
+            estado.sessoes.pop(conversa_id, None)  # o contexto da conversa mudou
         conversa = estado.armazem.atualizar_conversa(
-            conversa_id, corpo.titulo, corpo.fixada, corpo.arquivada
+            conversa_id, corpo.titulo, corpo.fixada, corpo.arquivada, **extra
         )
         if conversa is None:
             raise HTTPException(404, "conversa não encontrada")
@@ -277,8 +303,14 @@ def criar_app(estado: Estado, pasta_interface: Path | None = PASTA_INTERFACE) ->
                     )
                     return
             if conversa is None:
+                projeto_id = pedido.get("projeto_id") if canal == "chat" else None
+                if projeto_id is not None and not estado.armazem.obter_projeto(int(projeto_id)):
+                    projeto_id = None
                 conversa = estado.armazem.criar_conversa(
-                    titulo_da_mensagem(texto), canal, str(area.raiz) if area else None
+                    titulo_da_mensagem(texto),
+                    canal,
+                    str(area.raiz) if area else None,
+                    int(projeto_id) if projeto_id is not None else None,
                 )
                 await emitir({"tipo": "conversa", "conversa": conversa.para_json()})
             elif conversa.titulo == TITULO_PADRAO:
@@ -287,7 +319,19 @@ def criar_app(estado: Estado, pasta_interface: Path | None = PASTA_INTERFACE) ->
             pergunta = estado.armazem.adicionar_mensagem(conversa.id, "usuario", texto)
             await emitir({"tipo": "usuario", "mensagem": pergunta.para_json()})
             await emitir({"tipo": "pensando", "conversa_id": conversa.id})
-            sessao = estado.sessao(conversa.id, canal)
+            sessao = estado.sessao(conversa.id, canal, conversa.projeto_id)
+            if conversa.projeto_id is not None:
+                projeto = estado.armazem.obter_projeto(conversa.projeto_id)
+                estado.armazem.tocar_projeto(conversa.projeto_id)
+                if projeto and projeto.caminho and sessao.assistente.ctx.dev is not None:
+                    # git e tarefas das skills agem na pasta do projeto
+                    from pathlib import Path
+
+                    from jarvis.dev.projetos import Projeto as ProjetoDev
+
+                    sessao.assistente.ctx.dev.atual = ProjetoDev(
+                        projeto.nome, Path(projeto.caminho)
+                    )
             if area is not None:
                 modo = pedido.get("modo") if pedido.get("modo") in MODOS else "assistido"
                 anexos = [str(c) for c in pedido.get("contexto") or []][:10]
@@ -356,6 +400,8 @@ def criar_app(estado: Estado, pasta_interface: Path | None = PASTA_INTERFACE) ->
     # ------------------------------------------------------------ Spike CODE
 
     app.include_router(criar_rotas(estado, protegido))
+    app.include_router(criar_rotas_projetos(estado, protegido))
+    app.include_router(criar_rotas_ajustes(estado, protegido, **estado.opcoes_ajustes))
     criar_terminal(estado, app, lambda recebido: _token_ok(estado, recebido))
 
     # ------------------------------------------------------------ interface
