@@ -194,7 +194,7 @@ wake_word:
   frase: Hey Jarvis
   # Nota mínima para ativar (0 a 1). Mais baixo = ativa mais fácil, mas com mais
   # ativações falsas. Calibre com a sua voz: python -m jarvis --calibrar-wake-word
-  limiar: 0.40
+  limiar: 0.39
 
 barge_in:
   # Interromper o Jarvis falando por cima dele.

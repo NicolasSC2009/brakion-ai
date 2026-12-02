@@ -13,9 +13,22 @@ from jarvis.config import Config
 from jarvis.skills.base import Skill
 from jarvis.skills.info import formatar_data, formatar_hora
 
+_FORMATO_VOZ = """Suas respostas serão lidas em voz alta, então:
+- Responda em português do Brasil natural, em uma ou duas frases curtas. Só se alongue se o usuário pedir detalhes.
+- Não use markdown, listas, emojis, URLs nem símbolos. Escreva números e horários de um jeito fácil de pronunciar."""
+
+# Canal "chat": o app Spike.AI mostra o texto na tela (com markdown), sem voz.
+_FORMATO_CHAT = """Você está no aplicativo Spike.AI: suas respostas aparecem escritas na tela, com markdown.
+- Responda em português do Brasil natural. Pergunta simples, resposta curta; explicações, passo a passo e código podem ser completos.
+- Use markdown quando ajudar a ler: listas, negrito com moderação, tabelas para comparar, e blocos de código com a linguagem (```python). Nada de emojis."""
+
 
 def montar_prompt_sistema(
-    cfg: Config, skills: Iterable[Skill], agora: datetime, fatos: Sequence[str] = ()
+    cfg: Config,
+    skills: Iterable[Skill],
+    agora: datetime,
+    fatos: Sequence[str] = (),
+    canal: str = "voz",
 ) -> str:
     nome = cfg.assistente.nome
     trat = cfg.assistente.tratamento
@@ -31,9 +44,7 @@ def montar_prompt_sistema(
 
 Personalidade: mordomo educado, calmo e levemente espirituoso. O humor é seco e sutil, nunca exagerado.
 
-Suas respostas serão lidas em voz alta, então:
-- Responda em português do Brasil natural, em uma ou duas frases curtas. Só se alongue se o usuário pedir detalhes.
-- Não use markdown, listas, emojis, URLs nem símbolos. Escreva números e horários de um jeito fácil de pronunciar.
+{_FORMATO_CHAT if canal == "chat" else _FORMATO_VOZ}
 - Quando executar uma ação, confirme de forma breve, por exemplo: "Pronto, {trat}. YouTube aberto."
 - Nunca diga que fez algo antes de receber o resultado da ferramenta. Se o resultado vier com ok falso, explique o problema em uma frase.
 - Se não entender o pedido, peça para repetir em uma frase curta.

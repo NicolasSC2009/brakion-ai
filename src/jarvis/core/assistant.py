@@ -50,9 +50,14 @@ class Assistente:
         confirmar: Callable[[str], Awaitable[bool]] | None = None,
         agora: Callable[[], datetime] = datetime.now,
         servicos: dict[str, Any] | None = None,
+        canal: str = "voz",
     ) -> None:
-        """`servicos`: banco, agendador, apps e controle, repassados às skills."""
+        """`servicos`: banco, agendador, apps e controle, repassados às skills.
+
+        `canal`: "voz" (respostas curtas, sem markdown) ou "chat" (app Spike.AI).
+        """
         self.cfg = cfg
+        self.canal = canal
         self.llm = llm
         self.registro = registro
         self.memoria = MemoriaCurta(cfg.memoria.max_trocas)
@@ -162,7 +167,9 @@ class Assistente:
         resposta_final = ""
 
         for rodada in range(self.cfg.llm.max_rodadas_tools):
-            sistema = montar_prompt_sistema(self.cfg, oferecidas, self._agora(), self._fatos())
+            sistema = montar_prompt_sistema(
+                self.cfg, oferecidas, self._agora(), self._fatos(), self.canal
+            )
             mensagens = [{"role": "system", "content": sistema}, *self.memoria.mensagens(), *turno]
             texto_rodada: list[str] = []
             chamadas = []
@@ -184,7 +191,7 @@ class Assistente:
                 return
 
             if not chamadas:
-                resposta_final = limpar_texto_llm("".join(texto_rodada))
+                resposta_final = limpar_texto_llm("".join(texto_rodada), self.canal)
                 if resposta_final:
                     yield resposta_final
                 break
@@ -239,14 +246,19 @@ _SO_PONTUACAO = re.compile(r"^[\W_]*$")
 _MENSAGENS_GRUDADAS = re.compile(r"(?<=[.!?…])(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ])")
 
 
-def limpar_texto_llm(texto: str) -> str:
+def limpar_texto_llm(texto: str, canal: str = "voz") -> str:
     """Limpa artefatos do LLM antes de falar.
+
+    No canal "chat" (app Spike.AI) as quebras de linha são o markdown (listas,
+    blocos de código): ali só tira espaços nas pontas e linhas em branco demais.
 
     - linhas sem nenhuma letra ("…", "...") e reticências repetidas;
     - mensagens grudadas: depois de uma ferramenta, o gpt-oss às vezes escreve
       um "comentário" e a resposta final, e o Groq entrega as duas juntas, sem
       espaço ("Pronto, senhor.Pronto, senhor."). Fica só a última, que é a final.
     """
+    if canal == "chat":
+        return re.sub(r"\n{3,}", "\n\n", texto).strip()
     linhas = [linha for linha in texto.splitlines() if not _SO_PONTUACAO.match(linha)]
     texto = " ".join(" ".join(linhas).split())
     texto = re.sub(r"(?:\s*(?:…|\.\.\.)){2,}", "…", texto).strip()
