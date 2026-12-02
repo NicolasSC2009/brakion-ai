@@ -83,13 +83,15 @@ class SessaoChat:
         criar_assistente: Callable[..., Assistente],
         registro: SkillRegistry,
         max_trocas: int,
+        **extras: Any,
     ) -> None:
+        """`extras` vão para o criar_assistente (ex.: canal="code", contexto_extra=...)."""
         self.conversa_id = conversa_id
         self.armazem = armazem
         self.registro = RegistroComEventos(registro)
         self._confirmar: Confirmar | None = None
         self.assistente = criar_assistente(
-            registro=self.registro, confirmar=self._confirmar_na_tela
+            registro=self.registro, confirmar=self._confirmar_na_tela, **extras
         )
         self._reconstruir_memoria(max_trocas)
 

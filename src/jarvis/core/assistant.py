@@ -51,6 +51,7 @@ class Assistente:
         agora: Callable[[], datetime] = datetime.now,
         servicos: dict[str, Any] | None = None,
         canal: str = "voz",
+        contexto_extra: Callable[[], str] | None = None,
     ) -> None:
         """`servicos`: banco, agendador, apps e controle, repassados às skills.
 
@@ -58,6 +59,8 @@ class Assistente:
         """
         self.cfg = cfg
         self.canal = canal
+        # Texto acrescentado ao prompt a cada pergunta (ex.: o projeto aberto no Spike CODE).
+        self.contexto_extra = contexto_extra
         self.llm = llm
         self.registro = registro
         self.memoria = MemoriaCurta(cfg.memoria.max_trocas)
@@ -158,9 +161,13 @@ class Assistente:
         tratamento = self.cfg.assistente.tratamento
         turno: list[dict[str, Any]] = [{"role": "user", "content": texto}]
         # Só as ferramentas relevantes: economiza tokens (o Groq grátis tem 8 mil/min).
-        oferecidas, detectadas = roteador.selecionar(
-            texto, self.registro.listar(), self._categorias_anteriores
-        )
+        if self.canal == "code":
+            # O registro do Spike CODE é pequeno e todo ele é relevante: sem roteador.
+            oferecidas, detectadas = list(self.registro.listar()), set()
+        else:
+            oferecidas, detectadas = roteador.selecionar(
+                texto, self.registro.listar(), self._categorias_anteriores
+            )
         self._categorias_anteriores = detectadas
         ferramentas = [s.para_openai() for s in oferecidas]
         log.info("Ferramentas oferecidas: %s", [s.nome for s in oferecidas])
@@ -170,6 +177,8 @@ class Assistente:
             sistema = montar_prompt_sistema(
                 self.cfg, oferecidas, self._agora(), self._fatos(), self.canal
             )
+            if self.contexto_extra is not None:
+                sistema += "\n\n" + self.contexto_extra()
             mensagens = [{"role": "system", "content": sistema}, *self.memoria.mensagens(), *turno]
             texto_rodada: list[str] = []
             chamadas = []

@@ -50,14 +50,15 @@ def montar(cfg, tmp_path):
         banco = Banco()
         banco.adicionar_fato("O time do usuário é o Criciúma")
 
-        def criar_assistente(registro, confirmar):
+        def criar_assistente(registro, confirmar, canal="chat", contexto_extra=None):
             return Assistente(
                 cfg,
                 llm,
                 registro=registro,
                 confirmar=confirmar,
                 servicos={"banco": banco},
-                canal="chat",
+                canal=canal,
+                contexto_extra=contexto_extra,
             )
 
         armazem = Armazem(banco_arquivo or tmp_path / "spike.db")

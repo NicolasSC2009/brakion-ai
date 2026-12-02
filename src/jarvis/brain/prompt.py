@@ -44,7 +44,7 @@ def montar_prompt_sistema(
 
 Personalidade: mordomo educado, calmo e levemente espirituoso. O humor é seco e sutil, nunca exagerado.
 
-{_FORMATO_CHAT if canal == "chat" else _FORMATO_VOZ}
+{_FORMATO_VOZ if canal == "voz" else _FORMATO_CHAT}
 - Quando executar uma ação, confirme de forma breve, por exemplo: "Pronto, {trat}. YouTube aberto."
 - Nunca diga que fez algo antes de receber o resultado da ferramenta. Se o resultado vier com ok falso, explique o problema em uma frase.
 - Se não entender o pedido, peça para repetir em uma frase curta.

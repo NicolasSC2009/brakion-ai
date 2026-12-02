@@ -30,6 +30,16 @@ from pydantic import BaseModel, Field
 
 from jarvis.api.armazem import TITULO_PADRAO, Armazem, titulo_da_mensagem
 from jarvis.api.chat import Confirmacoes, SessaoChat
+from jarvis.api.code import (
+    MODOS,
+    ContextoCode,
+    Workspaces,
+    contexto_para_prompt,
+    criar_rotas,
+    criar_terminal,
+    projeto_do_workspace,
+    registro_code,
+)
 from jarvis.config import RAIZ_PROJETO, Config
 
 log = logging.getLogger(__name__)
@@ -51,8 +61,12 @@ class Estado:
         registro: Any,
         llm: Any,
         banco: Any = None,
+        dev: Any = None,
+        lixeira: Callable[[str], None] | None = None,
     ) -> None:
         self.cfg = cfg
+        self.dev = dev  # ServicoDev compartilhado: projetos e "projeto atual" das skills
+        self.workspaces = Workspaces(lixeira)
         self.token = token
         self.armazem = armazem
         self.criar_assistente = criar_assistente
@@ -62,16 +76,29 @@ class Estado:
         self.sessoes: OrderedDict[int, SessaoChat] = OrderedDict()
         self.hosts_permitidos: set[str] = {"127.0.0.1", "localhost", "testserver"}
 
-    def sessao(self, conversa_id: int) -> SessaoChat:
+    def sessao(self, conversa_id: int, canal: str = "chat") -> SessaoChat:
         sessao = self.sessoes.get(conversa_id)
         if sessao is None:
-            sessao = SessaoChat(
-                conversa_id,
-                self.armazem,
-                self.criar_assistente,
-                self.registro,
-                self.cfg.memoria.max_trocas,
-            )
+            if canal == "code":
+                guarda: dict[str, SessaoChat] = {}
+                sessao = SessaoChat(
+                    conversa_id,
+                    self.armazem,
+                    self.criar_assistente,
+                    registro_code(),
+                    self.cfg.memoria.max_trocas,
+                    canal="code",
+                    contexto_extra=lambda: contexto_para_prompt(guarda["sessao"].code),
+                )
+                guarda["sessao"] = sessao
+            else:
+                sessao = SessaoChat(
+                    conversa_id,
+                    self.armazem,
+                    self.criar_assistente,
+                    self.registro,
+                    self.cfg.memoria.max_trocas,
+                )
             self.sessoes[conversa_id] = sessao
             while len(self.sessoes) > MAX_SESSOES:
                 self.sessoes.popitem(last=False)
@@ -237,10 +264,22 @@ def criar_app(estado: Estado, pasta_interface: Path | None = PASTA_INTERFACE) ->
         geracao: asyncio.Task | None = None
         await emitir({"tipo": "pronto"})
 
-        async def gerar(conversa_id: int | None, texto: str) -> None:
+        async def gerar(conversa_id: int | None, texto: str, pedido: dict) -> None:
             conversa = estado.armazem.obter_conversa(conversa_id) if conversa_id else None
+            canal = conversa.tipo if conversa else str(pedido.get("canal", "chat"))
+            area = None
+            if canal == "code":
+                try:
+                    area = estado.workspaces.obter(str(pedido.get("workspace", "")))
+                except HTTPException:
+                    await emitir(
+                        {"tipo": "erro", "detalhe": "Abra um projeto no Spike CODE antes."}
+                    )
+                    return
             if conversa is None:
-                conversa = estado.armazem.criar_conversa(titulo_da_mensagem(texto))
+                conversa = estado.armazem.criar_conversa(
+                    titulo_da_mensagem(texto), canal, str(area.raiz) if area else None
+                )
                 await emitir({"tipo": "conversa", "conversa": conversa.para_json()})
             elif conversa.titulo == TITULO_PADRAO:
                 conversa = estado.armazem.atualizar_conversa(conversa.id, titulo_da_mensagem(texto))
@@ -248,7 +287,15 @@ def criar_app(estado: Estado, pasta_interface: Path | None = PASTA_INTERFACE) ->
             pergunta = estado.armazem.adicionar_mensagem(conversa.id, "usuario", texto)
             await emitir({"tipo": "usuario", "mensagem": pergunta.para_json()})
             await emitir({"tipo": "pensando", "conversa_id": conversa.id})
-            sessao = estado.sessao(conversa.id)
+            sessao = estado.sessao(conversa.id, canal)
+            if area is not None:
+                modo = pedido.get("modo") if pedido.get("modo") in MODOS else "assistido"
+                anexos = [str(c) for c in pedido.get("contexto") or []][:10]
+                aberto = pedido.get("arquivo_aberto")
+                sessao.code = ContextoCode(area, modo, anexos, str(aberto) if aberto else None)
+                sessao.assistente.ctx.code = sessao.code
+                if sessao.assistente.ctx.dev is not None:
+                    sessao.assistente.ctx.dev.atual = projeto_do_workspace(area)
             try:
                 resposta = await sessao.responder(texto, emitir, confirmacoes.perguntar)
             except asyncio.CancelledError:
@@ -289,7 +336,9 @@ def criar_app(estado: Estado, pasta_interface: Path | None = PASTA_INTERFACE) ->
                     elif geracao is not None and not geracao.done():
                         await emitir({"tipo": "erro", "detalhe": "espere a resposta atual"})
                     else:
-                        geracao = asyncio.create_task(gerar(pedido.get("conversa_id"), texto))
+                        geracao = asyncio.create_task(
+                            gerar(pedido.get("conversa_id"), texto, pedido)
+                        )
                 elif tipo == "cancelar":
                     if geracao is not None and not geracao.done():
                         geracao.cancel()
@@ -303,6 +352,11 @@ def criar_app(estado: Estado, pasta_interface: Path | None = PASTA_INTERFACE) ->
             confirmacoes.cancelar_todas()
             if geracao is not None and not geracao.done():
                 geracao.cancel()
+
+    # ------------------------------------------------------------ Spike CODE
+
+    app.include_router(criar_rotas(estado, protegido))
+    criar_terminal(estado, app, lambda recebido: _token_ok(estado, recebido))
 
     # ------------------------------------------------------------ interface
 
@@ -333,18 +387,34 @@ def montar_estado(cfg: Config, token: str) -> tuple[Estado, Any]:
     servicos = criar_servicos(cfg)
     llm = criar_llm(cfg)
 
-    def criar_assistente(registro, confirmar) -> Assistente:
+    from jarvis import winapi
+    from jarvis.dev.servico import ServicoDev
+
+    dev = ServicoDev(cfg.programacao)
+
+    def criar_assistente(registro, confirmar, canal="chat", contexto_extra=None) -> Assistente:
         return Assistente(
             cfg,
             llm,
             registro=registro,
             confirmar=confirmar,
-            servicos=servicos.para_skills(),
-            canal="chat",
+            servicos={**servicos.para_skills(), "dev": dev},
+            canal=canal,
+            contexto_extra=contexto_extra,
         )
 
     armazem = Armazem(RAIZ_PROJETO / "data" / "spike.db")
-    estado = Estado(cfg, token, armazem, criar_assistente, REGISTRO, llm, servicos.banco)
+    estado = Estado(
+        cfg,
+        token,
+        armazem,
+        criar_assistente,
+        REGISTRO,
+        llm,
+        servicos.banco,
+        dev=dev,
+        lixeira=winapi.mandar_para_lixeira,
+    )
     return estado, servicos
 
 

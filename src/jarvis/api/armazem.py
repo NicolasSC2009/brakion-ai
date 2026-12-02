@@ -12,7 +12,7 @@ import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-VERSAO_ESQUEMA = 1
+VERSAO_ESQUEMA = 2
 _ESQUEMA = """
 CREATE TABLE IF NOT EXISTS conversas (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -43,6 +43,8 @@ class Conversa:
     atualizada: float
     fixada: bool
     arquivada: bool
+    tipo: str = "chat"
+    workspace: str | None = None
 
     def para_json(self) -> dict:
         return asdict(self)
@@ -86,7 +88,17 @@ class Armazem:
                 # WAL: gravar sem travar leituras; resiste melhor a fechamentos bruscos.
                 self._con.execute("PRAGMA journal_mode = WAL")
             self._con.executescript(_ESQUEMA)
+            self._migrar()
             self._con.execute(f"PRAGMA user_version = {VERSAO_ESQUEMA}")
+
+    def _migrar(self) -> None:
+        """Migrações só acrescentam: nenhuma apaga ou reescreve dados."""
+        colunas = {linha["name"] for linha in self._con.execute("PRAGMA table_info(conversas)")}
+        # v2: conversas do Spike CODE (tipo "code") ligadas a um projeto (workspace).
+        if "tipo" not in colunas:
+            self._con.execute("ALTER TABLE conversas ADD COLUMN tipo TEXT NOT NULL DEFAULT 'chat'")
+        if "workspace" not in colunas:
+            self._con.execute("ALTER TABLE conversas ADD COLUMN workspace TEXT")
 
     def fechar(self) -> None:
         with self._trava:
@@ -94,12 +106,15 @@ class Armazem:
 
     # ---------- conversas ----------
 
-    def criar_conversa(self, titulo: str = TITULO_PADRAO) -> Conversa:
+    def criar_conversa(
+        self, titulo: str = TITULO_PADRAO, tipo: str = "chat", workspace: str | None = None
+    ) -> Conversa:
         agora = self._relogio()
         with self._trava, self._con:
             cursor = self._con.execute(
-                "INSERT INTO conversas (titulo, criada, atualizada) VALUES (?, ?, ?)",
-                (titulo, agora, agora),
+                "INSERT INTO conversas (titulo, criada, atualizada, tipo, workspace) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (titulo, agora, agora, tipo, workspace),
             )
         return self.obter_conversa(cursor.lastrowid)  # type: ignore[return-value]
 
@@ -108,12 +123,21 @@ class Armazem:
             linha = self._con.execute("SELECT * FROM conversas WHERE id = ?", (id_,)).fetchone()
         return _conversa(linha) if linha else None
 
-    def listar_conversas(self, arquivadas: bool = False, limite: int = 200) -> list[Conversa]:
+    def listar_conversas(
+        self,
+        arquivadas: bool = False,
+        limite: int = 200,
+        tipo: str = "chat",
+        workspace: str | None = None,
+    ) -> list[Conversa]:
+        sql = "SELECT * FROM conversas WHERE arquivada = ? AND tipo = ?"
+        valores: list = [int(arquivadas), tipo]
+        if workspace is not None:
+            sql += " AND workspace = ?"
+            valores.append(workspace)
         with self._trava:
             linhas = self._con.execute(
-                "SELECT * FROM conversas WHERE arquivada = ? "
-                "ORDER BY fixada DESC, atualizada DESC LIMIT ?",
-                (int(arquivadas), limite),
+                sql + " ORDER BY fixada DESC, atualizada DESC LIMIT ?", (*valores, limite)
             ).fetchall()
         return [_conversa(linha) for linha in linhas]
 
@@ -202,6 +226,8 @@ def _conversa(linha: sqlite3.Row) -> Conversa:
         atualizada=linha["atualizada"],
         fixada=bool(linha["fixada"]),
         arquivada=bool(linha["arquivada"]),
+        tipo=linha["tipo"],
+        workspace=linha["workspace"],
     )
 
 

@@ -158,6 +158,18 @@ class Programador:
         texto = await self._pedir(f"{PRINCIPIOS}\n\n{REGRAS_CORRECAO}\n\n{formato}", usuario)
         return interpretar(texto, caminho)
 
+    async def alterar(self, caminho: str, codigo: str, pedido: str, contexto: str) -> Resposta:
+        """Altera um arquivo existente conforme o pedido (Spike CODE). Devolve o arquivo inteiro."""
+        usuario = (
+            f"Altere o arquivo {caminho} assim: {pedido}"
+            f"\n\n--- {caminho} ---\n{codigo}\n\nContexto do projeto:\n{contexto}"
+        )
+        formato = FORMATO_CORRECAO.format(caminho=caminho).replace(
+            "a causa do problema e o que você mudou", "o que você mudou"
+        )
+        texto = await self._pedir(f"{PRINCIPIOS}\n\n{REGRAS_CORRECAO}\n\n{formato}", usuario)
+        return interpretar(texto, caminho)
+
 
 def criar_programador(cfg: Config) -> Programador:
     provedores = []
