@@ -171,9 +171,9 @@ class Programador:
         return interpretar(texto, caminho)
 
 
-def criar_programador(cfg: Config) -> Programador:
+def criar_llm_de_codigo(cfg: Config, modelos: list, max_tentativas: int = 2) -> LLMComFallback:
     provedores = []
-    for item in cfg.programacao.cerebro:
+    for item in modelos:
         base = cfg.llm.provedores.get(item.provedor)
         if base is None:
             log.warning("Programador: provedor '%s' não configurado", item.provedor)
@@ -190,4 +190,8 @@ def criar_programador(cfg: Config) -> Programador:
                 esforco_raciocinio=item.esforco_raciocinio,
             )
         )
-    return Programador(LLMComFallback(provedores, max_tentativas=2))
+    return LLMComFallback(provedores, max_tentativas=max_tentativas)
+
+
+def criar_programador(cfg: Config) -> Programador:
+    return Programador(criar_llm_de_codigo(cfg, cfg.programacao.cerebro))

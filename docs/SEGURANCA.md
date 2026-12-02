@@ -56,3 +56,17 @@ uso (Groq/Gemini; com o Ollama, nada sai). O app não acrescenta nenhum serviço
 - O token é gerado pelo Electron a cada abertura e entregue por variável de ambiente, que o servidor apaga ao ler: o
   terminal do CODE e os programas abertos não a herdam.
 - A porta é fixa (47615), só em 127.0.0.1; sem o token, nenhuma rota responde dados.
+
+## Agente do Zeus CODE
+
+- Só propõe: nada vai ao projeto sem "Aceitar". Cada aceite guarda backup e dá para desfazer.
+- Recusa arquivos de segredo, `.git`, `node_modules`, caminhos fora do projeto e scripts que o Windows executa
+  (.bat, .ps1, .exe...).
+- A checagem de sintaxe só analisa o texto; nada é executado.
+- Comandos sugeridos: o botão **cola** no terminal uma linha sem caracteres de controle. Quem aperta Enter é você.
+- `rodar_tarefa` executa código do projeto, então no CODE pede confirmação sempre.
+- `versao_pacote` consulta só registry.npmjs.org e pypi.org, mandando apenas o nome do pacote.
+- O código do projeto aberto vai para os provedores de `programacao.agente` (hoje Gemini, depois Groq). Planos grátis
+  podem usar o conteúdo para melhorar os modelos: não abra código confidencial no CODE com eles.
+- A prévia só abre localhost, isolada e sem permissões (câmera, localização).
+- `verificar_rascunho` confere tipos, imports e dependências do rascunho com o TypeScript do app, só analisando o texto.

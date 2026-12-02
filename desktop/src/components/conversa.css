@@ -191,3 +191,17 @@
     box-shadow: 0 0 0 4px rgb(56 189 248 / 12%);
   }
 }
+
+.acoes {
+  margin-bottom: 8px;
+}
+.acoes summary,
+.mais-acoes {
+  margin: 0 0 6px;
+  color: var(--cor-texto-2);
+  font-size: var(--texto-xs);
+  cursor: pointer;
+}
+.mais-acoes {
+  cursor: default;
+}

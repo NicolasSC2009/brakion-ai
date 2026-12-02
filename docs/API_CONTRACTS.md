@@ -105,3 +105,19 @@ o servidor manda `{"tipo":"saida","dados"}` e, ao fechar, `{"tipo":"saiu","codig
 | `POST /api/voz/comando` | `{comando: falar\|descansar\|interromper}` | o mesmo estado; 409 com a voz desligada |
 
 `mensagem.ferramentas` (esquema v4) guarda as ferramentas usadas em cada resposta.
+
+## Zeus CODE: rascunho, lote, git (dez/2026)
+
+| Rota (`/api/code/...`) | O que faz |
+|---|---|
+| `POST /novo` `{pasta, nome}` | cria uma pasta vazia e abre |
+| `GET /{ws}/rascunho` | `{plano:[{texto, feita}], comandos:[{comando, motivo}], pode_desfazer}` |
+| `DELETE /{ws}/plano` | limpa plano e comandos |
+| `POST /{ws}/propostas/aceitar-todas`, `/rejeitar-todas` | decide todas as pendentes (o aceite é um lote) |
+| `POST /{ws}/desfazer` | volta o último lote: `{voltaram, mantidos}` |
+| `GET /{ws}/git`, `GET /{ws}/git/original?caminho=` | estado e versão do último commit |
+| `POST /{ws}/git/commit` `{mensagem}` | commit de tudo, menos arquivos com cara de segredo: `{fora}` |
+
+Uma proposta por arquivo: edições seguidas juntam na pendente. `excluir: true` = exclusão (Lixeira).
+O evento `{"tipo": "status", "texto"}` no chat avisa, por exemplo, espera por limite dos modelos.
+Rascunho, plano e lotes ficam em `data/code/<id>.json`.

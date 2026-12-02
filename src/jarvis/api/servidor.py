@@ -34,9 +34,9 @@ from jarvis.api.armazem import TITULO_PADRAO, Armazem, titulo_da_mensagem
 from jarvis.api.chat import Confirmacoes, SessaoChat
 from jarvis.api.code import (
     MODOS,
+    AssistenteCode,
     ContextoCode,
     Workspaces,
-    contexto_para_prompt,
     criar_rotas,
     criar_terminal,
     projeto_do_workspace,
@@ -110,7 +110,6 @@ class Estado:
                     registro_code(),
                     self.cfg.memoria.max_trocas,
                     canal="code",
-                    contexto_extra=lambda: contexto_para_prompt(guarda["sessao"].code),
                 )
                 guarda["sessao"] = sessao
             else:
@@ -438,14 +437,18 @@ def montar_estado(cfg: Config, token: str) -> tuple[Estado, Any]:
     llm = criar_llm(cfg)
 
     from jarvis import winapi
+    from jarvis.dev.programador import criar_llm_de_codigo
     from jarvis.dev.servico import ServicoDev
 
     dev = ServicoDev(cfg.programacao)
+    # Uma tentativa por modelo: no limite, passa logo para o próximo.
+    llm_code = criar_llm_de_codigo(cfg, cfg.programacao.agente, max_tentativas=1)
 
     def criar_assistente(registro, confirmar, canal="chat", contexto_extra=None) -> Assistente:
-        return Assistente(
+        classe, modelo = (AssistenteCode, llm_code) if canal == "code" else (Assistente, llm)
+        return classe(
             cfg,
-            llm,
+            modelo,
             registro=registro,
             confirmar=confirmar,
             servicos={**servicos.para_skills(), "dev": dev},

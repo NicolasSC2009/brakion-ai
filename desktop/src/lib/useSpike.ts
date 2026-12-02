@@ -9,6 +9,7 @@ export interface Geracao {
   conversaId: number | null;
   ferramentas: Ferramenta[];
   inicio: number;
+  status?: string; // ex.: esperando o limite dos modelos
 }
 
 export interface Aviso {

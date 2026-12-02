@@ -22,7 +22,11 @@ continua "Hey Jarvis" (não existe modelo pronto de "Hey Zeus").
 - **Já funciona:** conversas com histórico salvo (`data/spike.db`), respostas com markdown e
   código, ferramentas do computador visíveis na conversa, confirmação de ações sensíveis na tela,
   memória (ver, acrescentar, esquecer), procura (`Ctrl+K`), nova conversa (`Ctrl+N`).
-- **Zeus CODE** (`Ctrl+Shift+C`): abre a pasta de um projeto com explorador, editor (Monaco) com abas,
+- **Zeus CODE** (`Ctrl+Shift+C`): crie ou abra um projeto e peça sistemas inteiros. O agente planeja, escreve os
+  arquivos num rascunho que você revisa (ou aceita tudo, com desfazer), confere a sintaxe e sugere os comandos, que
+  você cola e roda no terminal. Tem procurar (`Ctrl+Shift+F`), abrir arquivo (`Ctrl+P`), git e prévia do site. Um
+  arquivo `ZEUS.md` na raiz do projeto guarda as convenções dele. O código vai ao Gemini e ao Groq (grátis).
+  Também tem explorador, editor (Monaco) com abas,
   terminal de verdade e um chat que conhece o projeto. Quando você pede uma mudança, o Zeus prepara
   uma **proposta**: você vê o diff e aceita ou rejeita; nada é gravado antes (e o arquivo anterior
   fica guardado em `data/backups/`). Modo Consulta: ele só analisa.

@@ -15,7 +15,22 @@ export function EditorCodigo({ codigo, visivel }: { codigo: Codigo; visivel: boo
   const ativaRef = useRef(abaAtiva?.caminho);
   ativaRef.current = abaAtiva?.caminho;
 
+  const editorRef = useRef<Parameters<OnMount>[0] | null>(null);
+  const { irPara } = codigo;
+  const conteudoAtivo = abaAtiva?.conteudo !== undefined;
+  useEffect(() => {
+    if (!irPara || irPara.caminho !== abaAtiva?.caminho) return;
+    // Espera o Monaco trocar o modelo para o arquivo pedido.
+    const t = setTimeout(() => {
+      editorRef.current?.revealLineInCenter(irPara.linha);
+      editorRef.current?.setPosition({ lineNumber: irPara.linha, column: 1 });
+      editorRef.current?.focus();
+    }, 120);
+    return () => clearTimeout(t);
+  }, [irPara, abaAtiva?.caminho, conteudoAtivo]);
+
   const aoMontar: OnMount = (editor, monaco) => {
+    editorRef.current = editor;
     // Ctrl+S dentro do editor salva a aba ativa.
     editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
       if (ativaRef.current) void salvarRef.current(ativaRef.current);
@@ -41,7 +56,7 @@ export function EditorCodigo({ codigo, visivel }: { codigo: Codigo; visivel: boo
       <div className="editor-vazio">
         <p>Abra um arquivo no explorador à esquerda.</p>
         <p className="atalhos">
-          <kbd>Ctrl S</kbd> salvar · <kbd>Ctrl W</kbd> fechar aba · <kbd>Ctrl F</kbd> procurar no arquivo
+          <kbd>Ctrl S</kbd> salvar · <kbd>Ctrl W</kbd> fechar aba · <kbd>Ctrl P</kbd> abrir arquivo · <kbd>Ctrl ⇧ F</kbd> procurar no projeto
         </p>
       </div>
     );

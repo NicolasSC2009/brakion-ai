@@ -8,12 +8,17 @@ Garantias:
   é mais a do disco dá conflito: nada é sobrescrito em silêncio;
 - excluir vai para a Lixeira;
 - alterações propostas pela IA só são aplicadas quando você aceita, e antes de
-  aplicar o arquivo anterior é copiado para `data/backups/`.
+  aplicar o arquivo anterior é copiado para `data/backups/`. As pendentes formam um
+  RASCUNHO que o agente enxerga (`ler_virtual`), e ficam salvas para sobreviver a um
+  reinício. Cada aceite é um lote que dá para desfazer.
 """
 
 from __future__ import annotations
 
+import fnmatch
 import hashlib
+import json
+import logging
 import os
 import re
 import shutil
@@ -22,6 +27,8 @@ import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+
+log = logging.getLogger(__name__)
 
 PESADAS = {
     "node_modules", ".git", ".venv", "venv", "__pycache__", "dist", "build", "out", "target",
@@ -103,6 +110,7 @@ class Proposta:
     estado: str = "pendente"  # pendente / aceita / rejeitada / conflito
     criada: float = field(default_factory=time.time)
     backup: str | None = None
+    excluir: bool = False
 
     def para_json(self) -> dict:
         dados = asdict(self)
@@ -116,6 +124,7 @@ class Workspace:
         raiz: str | Path,
         pasta_backups: Path,
         lixeira: Callable[[str], None] | None = None,
+        arquivo_estado: Path | None = None,
     ) -> None:
         self.raiz = validar_raiz(raiz)
         self.nome = self.raiz.name
@@ -124,6 +133,11 @@ class Workspace:
         self._propostas: dict[int, Proposta] = {}
         self._proximo = 1
         self._trava = threading.Lock()
+        self.plano: list[dict] = []  # [{texto, feita}]
+        self.comandos: list[dict] = []  # sugeridos ao usuário: [{comando, motivo}]
+        self._lotes: list[list[dict]] = []
+        self._arquivo_estado = arquivo_estado
+        self._carregar_estado()
 
     # ------------------------------------------------------------ caminhos
 
@@ -302,8 +316,11 @@ class Workspace:
 
     # ------------------------------------------------------------ propostas da IA
 
-    def propor(self, relativo: str, novo: str, resumo: str) -> Proposta:
+    def propor(self, relativo: str, novo: str, resumo: str, excluir: bool = False) -> Proposta:
+        """Cria a proposta do arquivo, ou atualiza a pendente que já existe para ele."""
         alvo = self.resolver(relativo, deve_existir=False)
+        if alvo == self.raiz or alvo.is_dir():
+            raise CaminhoInvalido(f"{relativo} é uma pasta")
         original = None
         versao = None
         if alvo.exists():
@@ -311,22 +328,49 @@ class Workspace:
             if lido["conteudo"] is None:
                 raise CaminhoInvalido(f"não proponho alterações em {relativo}: {lido['motivo']}")
             original, versao = lido["conteudo"], lido["versao"]
+        elif excluir and self._pendente(self.relativo(alvo)) is None:
+            raise FileNotFoundError(relativo)
         with self._trava:
-            proposta = Proposta(
-                id=self._proximo,
-                caminho=self.relativo(alvo),
-                novo=novo,
-                resumo=resumo,
-                original=original,
-                versao_base=versao,
-            )
-            self._propostas[proposta.id] = proposta
-            self._proximo += 1
+            pendente = self._pendente(self.relativo(alvo))
+            if pendente is not None and pendente.versao_base == versao:
+                pendente.novo, pendente.excluir = novo, excluir
+                pendente.resumo = resumo or pendente.resumo
+                # Voltou ao que está no disco (ou desistiu de um arquivo novo): nada a propor.
+                if (excluir and original is None) or (not excluir and novo == original):
+                    pendente.estado = "rejeitada"
+                proposta = pendente
+            else:
+                if pendente is not None:  # o arquivo mudou por fora: aquela não vale mais
+                    pendente.estado = "conflito"
+                proposta = Proposta(
+                    id=self._proximo,
+                    caminho=self.relativo(alvo),
+                    novo=novo,
+                    resumo=resumo,
+                    original=original,
+                    versao_base=versao,
+                    excluir=excluir,
+                )
+                self._propostas[proposta.id] = proposta
+                self._proximo += 1
+        self._salvar_estado()
         return proposta
 
     def propostas(self, so_pendentes: bool = False) -> list[Proposta]:
         lista = sorted(self._propostas.values(), key=lambda p: p.id)
         return [p for p in lista if p.estado == "pendente"] if so_pendentes else lista
+
+    def _pendente(self, relativo: str) -> Proposta | None:
+        # Windows não diferencia maiúsculas nos caminhos.
+        alvo = relativo.lower()
+        return next(
+            (
+                p
+                for p in self._propostas.values()
+                if p.estado == "pendente" and p.caminho.lower() == alvo
+            ),
+            None,
+        )
 
     def obter_proposta(self, id_: int) -> Proposta:
         proposta = self._propostas.get(id_)
@@ -338,31 +382,200 @@ class Workspace:
         proposta = self.obter_proposta(id_)
         if proposta.estado == "pendente":
             proposta.estado = "rejeitada"
+            self._salvar_estado()
         return proposta
+
+    def rejeitar_todas(self) -> list[Proposta]:
+        pendentes = self.propostas(so_pendentes=True)
+        for proposta in pendentes:
+            proposta.estado = "rejeitada"
+        self._salvar_estado()
+        return pendentes
 
     def aceitar(self, id_: int) -> Proposta:
         """Aplica a proposta se o arquivo não mudou desde que ela foi feita (senão: conflito)."""
         proposta = self.obter_proposta(id_)
-        if proposta.estado != "pendente":
-            return proposta
+        if proposta.estado == "pendente":
+            self._aceitar_lote([proposta])
+        return proposta
+
+    def aceitar_todas(self) -> list[Proposta]:
+        """Aceita todas as pendentes como UM lote (dá para desfazer de uma vez)."""
+        pendentes = self.propostas(so_pendentes=True)
+        self._aceitar_lote(pendentes)
+        return pendentes
+
+    def _aceitar_lote(self, propostas: list[Proposta]) -> None:
+        lote: list[dict] = []
+        try:
+            for proposta in propostas:
+                if (item := self._aplicar(proposta)) is not None:
+                    lote.append(item)
+        finally:
+            if lote:
+                self._lotes = [*self._lotes, lote][-20:]
+            self._salvar_estado()
+
+    def _aplicar(self, proposta: Proposta) -> dict | None:
         alvo = self.resolver(proposta.caminho, deve_existir=False)
         with self._trava:
             atual = self.versao_atual(alvo)
+            pronto = None if proposta.excluir else versao_de(proposta.novo.encode("utf-8"))
+            if atual == pronto and atual != proposta.versao_base:
+                # Já está no disco (ex.: o app fechou no meio de um aceite): nada a fazer.
+                proposta.estado = "aceita"
+                return None
             if atual != proposta.versao_base:
                 proposta.estado = "conflito"
-                return proposta
+                return None
             if alvo.exists():
-                proposta.backup = str(self._guardar_backup(alvo))
+                proposta.backup = str(self._guardar_backup(alvo, proposta.id))
+        versao = None
         try:
-            self.salvar(proposta.caminho, proposta.novo, proposta.versao_base)
+            if proposta.excluir:
+                self.excluir(proposta.caminho)
+            else:
+                versao = self.salvar(proposta.caminho, proposta.novo, proposta.versao_base)
         except Conflito:
             proposta.estado = "conflito"
-            return proposta
+            return None
         proposta.estado = "aceita"
-        return proposta
+        return {"caminho": proposta.caminho, "backup": proposta.backup, "versao": versao}
 
-    def _guardar_backup(self, alvo: Path) -> Path:
-        carimbo = time.strftime("%Y%m%d-%H%M%S")
+    def pode_desfazer(self) -> int:
+        """Quantos arquivos o último lote aceito mudou (0 = nada a desfazer)."""
+        return len(self._lotes[-1]) if self._lotes else 0
+
+    def desfazer_lote(self) -> dict:
+        """Volta os arquivos do último lote aceito. Quem mudou depois fica como está."""
+        if not self._lotes:
+            raise KeyError("nada a desfazer")
+        lote = self._lotes.pop()
+        voltaram: list[str] = []
+        mantidos: list[str] = []
+        for item in reversed(lote):
+            alvo = self.resolver(item["caminho"], deve_existir=False)
+            if self.versao_atual(alvo) != item["versao"]:
+                mantidos.append(item["caminho"])
+                continue
+            if item["backup"] is None:
+                self.excluir(item["caminho"])  # era arquivo novo: vai para a Lixeira
+            else:
+                conteudo = Path(item["backup"]).read_bytes().decode("utf-8")
+                self.salvar(item["caminho"], conteudo, item["versao"])
+            voltaram.append(item["caminho"])
+        self._salvar_estado()
+        return {"voltaram": voltaram, "mantidos": mantidos}
+
+    # ------------------------------------------------------------ rascunho (disco + pendentes)
+
+    def ler_virtual(self, relativo: str) -> dict:
+        """Como `ler`, mas enxergando as propostas pendentes (é o que o agente vê)."""
+        alvo = self.resolver(relativo, deve_existir=False)
+        pendente = self._pendente(self.relativo(alvo)) if alvo != self.raiz else None
+        if pendente is None:
+            return {**self.ler(relativo), "pendente": False}
+        if pendente.excluir:
+            raise FileNotFoundError(f"{relativo} (exclusão proposta)")
+        return {
+            "caminho": pendente.caminho,
+            "tamanho": len(pendente.novo.encode("utf-8")),
+            "linguagem": linguagem_de(pendente.caminho),
+            "conteudo": pendente.novo,
+            "versao": None,
+            "pendente": True,
+        }
+
+    def arquivos_virtuais(self, padrao: str = "", limite: int = 400) -> list[str]:
+        """Arquivos do projeto (com os propostos, sem os de exclusão proposta)."""
+        pendentes = self.propostas(so_pendentes=True)
+        nomes = {self.relativo(c) for c in self._percorrer()}
+        nomes |= {p.caminho for p in pendentes if not p.excluir}
+        nomes -= {p.caminho for p in pendentes if p.excluir}
+        if padrao:
+            alvo = padrao.lower().replace("\\", "/")
+            if any(c in alvo for c in "*?["):
+                nomes = {
+                    n
+                    for n in nomes
+                    if fnmatch.fnmatch(n.lower(), alvo)
+                    or fnmatch.fnmatch(n.rsplit("/", 1)[-1].lower(), alvo)
+                }
+            else:
+                nomes = {n for n in nomes if alvo in n.lower()}
+        return sorted(nomes)[:limite]
+
+    def buscar_texto_virtual(self, termo: str, limite: int = 60) -> list[dict]:
+        """Linhas com o termo no rascunho: as propostas valem no lugar do disco."""
+        pendentes = {p.caminho: p for p in self.propostas(so_pendentes=True)}
+        achados: list[dict] = []
+        alvo = termo.lower()
+        for proposta in pendentes.values():
+            if proposta.excluir:
+                continue
+            for numero, linha in enumerate(proposta.novo.splitlines(), 1):
+                if alvo in linha.lower():
+                    achados.append(
+                        {
+                            "caminho": proposta.caminho,
+                            "linha": numero,
+                            "texto": linha.strip()[:200],
+                        }
+                    )
+        for achado in self.buscar_texto(termo, limite):
+            if achado["caminho"] not in pendentes:
+                achados.append(achado)
+        return achados[:limite]
+
+    # ------------------------------------------------------------ plano e estado salvo
+
+    def definir_plano(self, etapas: list[str]) -> None:
+        self.plano = [{"texto": e, "feita": False} for e in etapas]
+        self._salvar_estado()
+
+    def marcar_etapa(self, numero: int, feita: bool = True) -> None:
+        self.plano[numero - 1]["feita"] = feita
+        self._salvar_estado()
+
+    def sugerir_comandos(self, comandos: list[dict]) -> None:
+        self.comandos = comandos[-12:]
+        self._salvar_estado()
+
+    def _salvar_estado(self) -> None:
+        if self._arquivo_estado is None:
+            return
+        dados = {
+            "raiz": str(self.raiz),
+            "plano": self.plano,
+            "comandos": self.comandos,
+            "lotes": self._lotes,
+            "proximo": self._proximo,
+            "propostas": [asdict(p) for p in self.propostas(so_pendentes=True)],
+        }
+        try:
+            self._arquivo_estado.parent.mkdir(parents=True, exist_ok=True)
+            temporario = self._arquivo_estado.with_suffix(".tmp")
+            temporario.write_text(json.dumps(dados, ensure_ascii=False), encoding="utf-8")
+            temporario.replace(self._arquivo_estado)
+        except OSError:
+            log.warning("Não consegui salvar o rascunho do projeto", exc_info=True)
+
+    def _carregar_estado(self) -> None:
+        if self._arquivo_estado is None or not self._arquivo_estado.exists():
+            return
+        try:
+            dados = json.loads(self._arquivo_estado.read_text(encoding="utf-8"))
+            if dados["raiz"] != str(self.raiz):
+                return
+            propostas = {p["id"]: Proposta(**p) for p in dados["propostas"]}
+            self.plano, self.comandos = dados["plano"], dados["comandos"]
+            self._lotes, self._proximo = dados["lotes"], dados["proximo"]
+            self._propostas = propostas
+        except (OSError, ValueError, KeyError, TypeError):
+            log.warning("Rascunho salvo ilegível; começando vazio")
+
+    def _guardar_backup(self, alvo: Path, id_: int) -> Path:
+        carimbo = f"{time.strftime('%Y%m%d-%H%M%S')}-{id_}"
         nome_ws = hashlib.sha256(str(self.raiz).encode()).hexdigest()[:8]
         destino = self.pasta_backups / f"{self.nome}-{nome_ws}" / carimbo / self.relativo(alvo)
         destino.parent.mkdir(parents=True, exist_ok=True)

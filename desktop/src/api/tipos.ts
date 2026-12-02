@@ -125,6 +125,7 @@ export type EventoChat =
   | { tipo: "conversa"; conversa: Conversa }
   | { tipo: "usuario"; mensagem: Mensagem }
   | { tipo: "pensando"; conversa_id: number }
+  | { tipo: "status"; texto: string }
   | ({ tipo: "ferramenta" } & Ferramenta)
   | { tipo: "confirmar"; id: number; pergunta: string }
   | { tipo: "confirmacao_expirou"; id: number }
@@ -168,8 +169,27 @@ export interface Proposta {
   versao_base: string | null;
   estado: "pendente" | "aceita" | "rejeitada" | "conflito";
   novo_arquivo: boolean;
+  excluir: boolean;
   backup: string | null;
 }
+
+export interface Rascunho {
+  plano: { texto: string; feita: boolean }[];
+  comandos: { comando: string; motivo: string }[];
+  pode_desfazer: number;
+}
+
+export interface Ocorrencia {
+  caminho: string;
+  linha: number;
+  texto: string;
+}
+
+export type TipoMudanca = "modificado" | "novo" | "apagado" | "conflito";
+
+export type EstadoGit =
+  | { git: false }
+  | { git: true; ramo: string; a_frente: number; arquivos: { caminho: string; tipo: TipoMudanca }[] };
 
 export interface ProjetoConhecido {
   nome: string;

@@ -149,7 +149,26 @@ def _cerebro_padrao() -> list[ModeloCodigoCfg]:
     ]
 
 
+def _agente_padrao() -> list[ModeloCodigoCfg]:
+    # Medido em dez/2026 com 15 mil tokens de projeto + ferramentas: estes aceitam. Os do
+    # Groq grátis recusam pelo tamanho (413) e ficam só para conversas curtas.
+    return [
+        ModeloCodigoCfg(provedor="gemini", modelo="gemini-4-hydrogen"),
+        ModeloCodigoCfg(provedor="gemini", modelo="gemini-3.5-flash"),
+        ModeloCodigoCfg(provedor="gemini", modelo="gemini-3.5-flash-lite"),
+        ModeloCodigoCfg(provedor="gemini", modelo="gemini-3.1-flash-lite"),
+        ModeloCodigoCfg(provedor="gemini", modelo="gemini-3.8-flash"),
+        ModeloCodigoCfg(provedor="groq", modelo="qwen/qwen3.8-27b"),
+        ModeloCodigoCfg(provedor="groq", modelo="openai/gpt-oss-120b", esforco_raciocinio="medium"),
+    ]
+
+
 class ProgramacaoCfg(BaseModel):
+    # Agente do Zeus CODE: modelos em ordem, e quantas rodadas de ferramentas por pedido.
+    agente: list[ModeloCodigoCfg] = Field(default_factory=_agente_padrao)
+    max_rodadas_agente: int = Field(default=60, ge=4, le=200)
+    # Teto do histórico de ferramentas mandado a cada rodada (o mais antigo é resumido).
+    max_contexto_agente_chars: int = Field(default=160_000, ge=20_000, le=1_000_000)
     # Modelos que escrevem, revisam e corrigem código, em ordem de tentativa.
     cerebro: list[ModeloCodigoCfg] = Field(default_factory=_cerebro_padrao)
     # Teto do contexto do projeto mandado junto (estrutura, dependências, arquivos).

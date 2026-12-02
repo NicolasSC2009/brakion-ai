@@ -59,6 +59,10 @@ class LLMErroDefinitivo(LLMErro):
     """Não adianta repetir no mesmo provedor (chave inválida, modelo inexistente)."""
 
 
+class LLMErroTamanho(LLMErroDefinitivo):
+    """O pedido não cabe neste provedor (HTTP 413). Pedidos menores continuam valendo."""
+
+
 class ProvedorLLM(Protocol):
     nome: str
 
@@ -152,6 +156,8 @@ class LLMComFallback:
                         "LLM %s falhou (tentativa %d): %s", provedor.nome, tentativa + 1, erro
                     )
                     falhas.append(f"{provedor.nome}: {erro}")
+                    if isinstance(erro, LLMErroTamanho):
+                        break  # sem descanso: o provedor está bem
                     ultima = tentativa == self.max_tentativas - 1
                     pedida = getattr(erro, "espera_s", None)
                     # Esperar 20 s calado é pior do que usar outro provedor.

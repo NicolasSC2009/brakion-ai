@@ -1,7 +1,7 @@
 // Estado do Zeus CODE: projeto aberto, árvore, abas, propostas e anexos do chat.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { apiCode, ErroApi } from "../api/cliente";
-import type { EstadoConexao, ItemArvore, ModoCode, Proposta, Workspace } from "../api/tipos";
+import type { EstadoConexao, EstadoGit, ItemArvore, ModoCode, Proposta, Rascunho, TipoMudanca, Workspace } from "../api/tipos";
 
 export interface Aba {
   caminho: string;
@@ -17,6 +17,14 @@ export interface ConflitoSalvar {
 }
 
 type Avisar = (tipo: "sucesso" | "info" | "aviso" | "erro", texto: string) => void;
+
+export interface Comparacao {
+  caminho: string;
+  original: string;
+  atual: string;
+}
+
+const SEM_RASCUNHO: Rascunho = { plano: [], comandos: [], pode_desfazer: 0 };
 
 export const CHAVE_ULTIMO = "spike.code.ultimo";
 
@@ -37,6 +45,10 @@ export function useCodigo(avisar: Avisar, conexao: EstadoConexao, modoPadrao: Mo
   const [anexos, setAnexos] = useState<string[]>([]);
   const [modo, setModo] = useState<ModoCode>(modoPadrao);
   const [conflito, setConflito] = useState<ConflitoSalvar | null>(null);
+  const [rascunho, setRascunho] = useState<Rascunho>(SEM_RASCUNHO);
+  const [git, setGit] = useState<EstadoGit | null>(null);
+  const [comparacao, setComparacao] = useState<Comparacao | null>(null);
+  const [irPara, setIrPara] = useState<{ caminho: string; linha: number } | null>(null);
 
   useEffect(() => setModo(modoPadrao), [modoPadrao]);
   const [descarte, setDescarte] = useState<PedidoDescarte | null>(null);
@@ -91,6 +103,9 @@ export function useCodigo(avisar: Avisar, conexao: EstadoConexao, modoPadrao: Mo
         setAbas([]);
         setAtiva(null);
         setAnexos([]);
+        setComparacao(null);
+        setGit(null);
+        setRascunho(await apiCode.rascunho(ws.id));
         localStorage.setItem(CHAVE_ULTIMO, ws.raiz);
         await carregarPasta(ws.id, "");
         setPropostas(await apiCode.propostas(ws.id));
@@ -136,9 +151,11 @@ export function useCodigo(avisar: Avisar, conexao: EstadoConexao, modoPadrao: Mo
   );
 
   const abrirArquivo = useCallback(
-    async (caminho: string) => {
+    async (caminho: string, linha?: number) => {
       if (!workspace) return;
       setAtiva(caminho);
+      setComparacao(null);
+      if (linha) setIrPara({ caminho, linha });
       if (abas.some((a) => a.caminho === caminho)) return;
       try {
         const lido = await apiCode.ler(workspace.id, caminho);
@@ -217,11 +234,134 @@ export function useCodigo(avisar: Avisar, conexao: EstadoConexao, modoPadrao: Mo
   const atualizarPropostas = useCallback(async () => {
     if (!workspace) return;
     try {
-      setPropostas(await apiCode.propostas(workspace.id));
+      const [lista, novo] = await Promise.all([apiCode.propostas(workspace.id), apiCode.rascunho(workspace.id)]);
+      setPropostas(lista);
+      setRascunho(novo);
     } catch (erro) {
       falhou("Não consegui ler as propostas", erro);
     }
   }, [workspace, falhou]);
+
+  const atualizarGit = useCallback(async () => {
+    if (!workspace) return;
+    try {
+      setGit(await apiCode.git(workspace.id));
+    } catch {
+      setGit(null);
+    }
+  }, [workspace]);
+
+  // Marcas do git na árvore: ao abrir o projeto e depois de salvar ou aceitar.
+  const versoes = abas.map((a) => a.versao).join();
+  const decididas = propostas.filter((p) => p.estado === "aceita").length;
+  useEffect(() => void atualizarGit(), [atualizarGit, versoes, decididas, rascunho.pode_desfazer]);
+
+  /** Depois de mudanças em lote: árvore, abas limpas, propostas e git. */
+  const abertasRef = useRef(abertas);
+  abertasRef.current = abertas;
+  const recarregarTudo = useCallback(
+    async (caminhos: string[]) => {
+      if (!workspace) return;
+      await Promise.all(["", ...abertasRef.current].map((p) => carregarPasta(workspace.id, p)));
+      for (const aba of abas) {
+        if (!caminhos.includes(aba.caminho) || aba.conteudo !== aba.salvo) continue;
+        try {
+          const lido = await apiCode.ler(workspace.id, aba.caminho);
+          const conteudo = lido.conteudo ?? "";
+          setAbas((l) => l.map((a) => (a.caminho === aba.caminho ? { ...a, conteudo, salvo: conteudo, versao: lido.versao } : a)));
+        } catch {
+          fecharAba(aba.caminho); // o arquivo deixou de existir
+        }
+      }
+      await atualizarPropostas();
+    },
+    [workspace, abas, carregarPasta, atualizarPropostas, fecharAba],
+  );
+
+  const aceitarTodas = useCallback(async () => {
+    if (!workspace) return;
+    const sujas = abas.filter(
+      (a) => a.conteudo !== a.salvo && propostas.some((p) => p.estado === "pendente" && p.caminho === a.caminho),
+    );
+    if (sujas.length > 0) {
+      avisar("aviso", `Salve ou descarte antes suas edições em ${sujas.map((a) => a.caminho).join(", ")}.`);
+      return;
+    }
+    try {
+      const lista = await apiCode.aceitarTodas(workspace.id);
+      const aceitas = lista.filter((p) => p.estado === "aceita");
+      const conflitos = lista.filter((p) => p.estado === "conflito");
+      await recarregarTudo(aceitas.map((p) => p.caminho));
+      avisar("sucesso", `${aceitas.length} arquivos aplicados. Dá para desfazer.`);
+      if (conflitos.length > 0) {
+        avisar("aviso", `Mudaram depois da proposta e ficaram de fora: ${conflitos.map((p) => p.caminho).join(", ")}`);
+      }
+    } catch (erro) {
+      falhou("Não consegui aceitar tudo", erro);
+    }
+  }, [workspace, abas, propostas, recarregarTudo, avisar, falhou]);
+
+  const rejeitarTodas = useCallback(async () => {
+    if (!workspace) return;
+    try {
+      await apiCode.rejeitarTodas(workspace.id);
+      await atualizarPropostas();
+      avisar("info", "Rascunho descartado. Nada mudou no projeto.");
+    } catch (erro) {
+      falhou("Não consegui descartar", erro);
+    }
+  }, [workspace, atualizarPropostas, avisar, falhou]);
+
+  const desfazerLote = useCallback(async () => {
+    if (!workspace) return;
+    try {
+      const r = await apiCode.desfazer(workspace.id);
+      await recarregarTudo(r.voltaram);
+      avisar(
+        r.mantidos.length ? "aviso" : "sucesso",
+        `${r.voltaram.length} arquivos voltaram.` +
+          (r.mantidos.length ? ` Mudaram depois e ficaram como estão: ${r.mantidos.join(", ")}` : ""),
+      );
+    } catch (erro) {
+      falhou("Não consegui desfazer", erro);
+    }
+  }, [workspace, recarregarTudo, avisar, falhou]);
+
+  const limparPlano = useCallback(async () => {
+    if (!workspace) return;
+    try {
+      await apiCode.limparPlano(workspace.id);
+      await atualizarPropostas();
+    } catch (erro) {
+      falhou("Não consegui limpar o plano", erro);
+    }
+  }, [workspace, atualizarPropostas, falhou]);
+
+  const comparar = useCallback(
+    async (caminho: string, tipo: TipoMudanca) => {
+      if (!workspace) return;
+      try {
+        const original = tipo === "novo" ? "" : (await apiCode.gitOriginal(workspace.id, caminho)).conteudo;
+        const atual = tipo === "apagado" ? "" : ((await apiCode.ler(workspace.id, caminho)).conteudo ?? "");
+        setComparacao({ caminho, original, atual });
+      } catch (erro) {
+        falhou(`Não consegui comparar ${caminho}`, erro);
+      }
+    },
+    [workspace, falhou],
+  );
+
+  const criarProjeto = useCallback(
+    async (pasta: string, nome: string) => {
+      try {
+        const ws = await apiCode.novo(pasta, nome);
+        await abrirProjeto(ws.raiz);
+      } catch (erro) {
+        falhou("Não consegui criar o projeto", erro);
+      }
+    },
+    [abrirProjeto, falhou],
+  );
 
   const decidirProposta = useCallback(
     async (id: number, acao: "aceitar" | "rejeitar") => {
@@ -269,7 +409,23 @@ export function useCodigo(avisar: Avisar, conexao: EstadoConexao, modoPadrao: Mo
     modo,
     conflito,
     setModo,
-    setAtiva,
+    setAtiva: (caminho: string) => {
+      setComparacao(null);
+      setAtiva(caminho);
+    },
+    rascunho,
+    git,
+    comparacao,
+    irPara,
+    fecharComparacao: () => setComparacao(null),
+    atualizarGit,
+    aceitarTodas,
+    rejeitarTodas,
+    desfazerLote,
+    limparPlano,
+    comparar,
+    criarProjeto,
+    colarComando: (_comando: string): void => undefined, // a tela do CODE liga ao terminal
     descarte,
     fecharDescarte: () => setDescarte(null),
     abrirProjeto: (caminho: string) => semPerder(abas, () => void abrirProjeto(caminho)),

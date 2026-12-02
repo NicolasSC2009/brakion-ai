@@ -114,6 +114,19 @@ function criarJanela() {
   janela.on("close", salvarEstadoJanela);
   janela.on("closed", () => (janela = null));
 
+  // Só a nossa interface usa a área de transferência; a prévia de sites não ganha permissões
+  // (câmera, localização, notificações...).
+  const permitida = (conteudo, permissao, url) =>
+    Boolean(servidor) &&
+    conteudo === janela?.webContents &&
+    url.startsWith(`http://127.0.0.1:${servidor.porta}`) &&
+    ["clipboard-read", "clipboard-sanitized-write"].includes(permissao);
+  const sessaoWeb = janela.webContents.session;
+  sessaoWeb.setPermissionRequestHandler((conteudo, permissao, responder, detalhes) =>
+    responder(permitida(conteudo, permissao, detalhes.requestingUrl || "")),
+  );
+  sessaoWeb.setPermissionCheckHandler((conteudo, permissao, origem) => permitida(conteudo, permissao, origem));
+
   // Nada de navegar para fora do app nem abrir janelas novas dentro dele.
   janela.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   janela.webContents.on("will-navigate", (evento, url) => {

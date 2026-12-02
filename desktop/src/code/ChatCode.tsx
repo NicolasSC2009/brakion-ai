@@ -2,18 +2,29 @@ import { Eye, FileCode2, MessageSquarePlus, Paperclip, PenLine, X } from "lucide
 import { useEffect, useRef, useState } from "react";
 import type { ModoCode } from "../api/tipos";
 import { Composer, type ComposerRef } from "../components/Composer";
-import { AtividadeFerramenta, Pensando } from "../components/Conversa";
+import { Acoes, Pensando } from "../components/Conversa";
 import { ConfirmarAcao } from "../components/Dialogos";
 import { Logo } from "../components/Logo";
 import { BotaoCopiar, Markdown } from "../components/Markdown";
 import { BotaoIcone } from "../components/ui";
+import { BarraRascunho, Comandos, Plano } from "./Rascunho";
 import type { Codigo } from "./useCodigo";
 import { useChatCode } from "./useChatCode";
 
 type Avisar = (tipo: "sucesso" | "info" | "aviso" | "erro", texto: string) => void;
 
 /** Chat do Zeus CODE: mesma inteligência, com o contexto do projeto aberto. */
-export function ChatCode({ codigo, avisar }: { codigo: Codigo; avisar: Avisar }) {
+export function ChatCode({
+  codigo,
+  avisar,
+  paraChat,
+  aoRevisar,
+}: {
+  codigo: Codigo;
+  avisar: Avisar;
+  paraChat: { texto: string } | null;
+  aoRevisar: () => void;
+}) {
   const [incluirAberto, setIncluirAberto] = useState(true);
   const chat = useChatCode(codigo.workspace?.id ?? null, () => void codigo.atualizarPropostas(), avisar);
   const composer = useRef<ComposerRef>(null);
@@ -23,6 +34,10 @@ export function ChatCode({ codigo, avisar }: { codigo: Codigo; avisar: Avisar })
   useEffect(() => {
     fim.current?.scrollIntoView({ behavior: "smooth" });
   }, [chat.mensagens.length, chat.geracao?.ferramentas.length]);
+
+  useEffect(() => {
+    if (paraChat) composer.current?.preencher(paraChat.texto);
+  }, [paraChat]);
 
   const contexto = [...new Set([...(incluirAberto && aberto ? [aberto] : []), ...codigo.anexos])];
 
@@ -38,11 +53,16 @@ export function ChatCode({ codigo, avisar }: { codigo: Codigo; avisar: Avisar })
         </div>
       </div>
 
+      <Plano
+        codigo={codigo}
+        gerando={chat.geracao !== null}
+        aoContinuar={() => chat.enviar("Continue o plano de onde parou.", { modo: codigo.modo, contexto: [], arquivoAberto: null })}
+      />
       <div className="chat-code-rolagem">
         {chat.mensagens.length === 0 && !chat.geracao && (
           <div className="chat-code-vazio">
             <p>Pergunte sobre o projeto {codigo.workspace?.nome}. Exemplos:</p>
-            {["Analise a estrutura deste projeto", "Explique o arquivo aberto", "Encontre possíveis bugs no arquivo aberto"].map(
+            {["Crie do zero um sistema de ", "Analise a estrutura deste projeto", "Encontre possíveis bugs no arquivo aberto"].map(
               (s) => (
                 <button key={s} type="button" onClick={() => composer.current?.preencher(s)}>
                   {s}
@@ -62,7 +82,7 @@ export function ChatCode({ codigo, avisar }: { codigo: Codigo; avisar: Avisar })
                 <Logo tamanho={16} />
               </div>
               <div className="msg-ia-corpo">
-                {m.ferramentas?.map((f) => <AtividadeFerramenta key={f.id} ferramenta={f} />)}
+                <Acoes ferramentas={m.ferramentas} />
                 <Markdown texto={m.conteudo} />
                 <div className="msg-acoes">
                   <BotaoCopiar texto={m.conteudo} />
@@ -71,11 +91,12 @@ export function ChatCode({ codigo, avisar }: { codigo: Codigo; avisar: Avisar })
             </div>
           ),
         )}
-        {chat.geracao && <Pensando geracao={chat.geracao} />}
+        {chat.geracao ? <Pensando geracao={chat.geracao} /> : <Comandos codigo={codigo} />}
         <div ref={fim} />
       </div>
 
       <div className="chat-code-entrada">
+        <BarraRascunho codigo={codigo} aoRevisar={aoRevisar} />
         {(contexto.length > 0 || aberto) && (
           <div className="contexto-chips" aria-label="Arquivos que vão junto com a pergunta">
             {aberto && (
@@ -141,5 +162,3 @@ function SeletorModo({ modo, aoMudar }: { modo: ModoCode; aoMudar: (m: ModoCode)
     </div>
   );
 }
-
-export { AtividadeFerramenta };

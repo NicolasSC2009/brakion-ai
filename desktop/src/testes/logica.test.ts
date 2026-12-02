@@ -2,6 +2,8 @@ import { createElement } from "react";
 import { describe, expect, it } from "vitest";
 import { atrasoReconexao } from "../api/chat";
 import { contarLinhas } from "../code/diff";
+import { enderecoLocal } from "../code/endereco";
+import { colarNoTerminal, limparComando, registrarTerminal } from "../code/terminalAtivo";
 import type { Conversa, Saude } from "../api/tipos";
 import { textoDe } from "../components/Markdown";
 import { situacao } from "../components/StatusCerebro";
@@ -95,5 +97,27 @@ describe("rótulo da voz", () => {
     expect(rotuloDaVoz({ ...voz, atividade: "ouvindo" })).toBe("Ouvindo você…");
     expect(rotuloDaVoz({ ...voz, ativacao: "dormindo" })).toBe("Descansando");
     expect(rotuloDaVoz({ ...voz, situacao: "erro" })).toBe("A voz não ligou");
+  });
+});
+
+describe("comandos para o terminal", () => {
+  it("nunca leva um Enter junto: quem executa é o usuário", () => {
+    expect(limparComando("npm install\r\nrm x\u0003")).toBe("npm install rm x");
+    const escritos: string[] = [];
+    const soltar = registrarTerminal({ escrever: (t) => escritos.push(t), ler: () => "", focar: () => undefined });
+    colarNoTerminal("npm test\n");
+    soltar();
+    expect(escritos).toEqual(["npm test"]);
+  });
+});
+
+describe("prévia", () => {
+  it("só abre endereços deste PC, e nunca o próprio Zeus", () => {
+    expect(enderecoLocal("5173", "47615")).toBe("http://localhost:5173/");
+    expect(enderecoLocal("localhost:3000/x", "47615")).toBe("http://localhost:3000/x");
+    expect(enderecoLocal("https://exemplo.com", "47615")).toBeNull();
+    expect(enderecoLocal("http://localhost.exemplo.com", "47615")).toBeNull();
+    expect(enderecoLocal("127.0.0.1:47615", "47615")).toBeNull();
+    expect(enderecoLocal("javascript:alert(1)", "47615")).toBeNull();
   });
 });

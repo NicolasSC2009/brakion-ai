@@ -654,3 +654,322 @@
   text-transform: none;
   font-weight: 500;
 }
+
+/* ---------- criar projeto ---------- */
+.abrir-botoes {
+  display: flex;
+  gap: var(--esp-2);
+}
+
+/* ---------- painel lateral ---------- */
+.lateral-abas {
+  display: flex;
+  flex-shrink: 0;
+  background: var(--cor-superficie);
+  border-bottom: 1px solid var(--cor-borda);
+}
+.lateral-abas button {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 34px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--cor-texto-2);
+}
+.lateral-abas button[aria-selected="true"] {
+  color: var(--cor-texto);
+  border-bottom-color: var(--cor-primaria);
+}
+.lateral-abas small {
+  font-size: 0.6875rem;
+}
+.lateral-painel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--esp-2);
+  padding: var(--esp-2);
+  background: var(--cor-superficie);
+}
+.lateral-campo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-sm);
+  background: var(--cor-fundo);
+  color: var(--cor-texto-2);
+}
+.lateral-campo input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--cor-texto);
+  font-size: var(--texto-sm);
+}
+.lateral-lista {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.lateral-nota {
+  margin: 4px;
+  color: var(--cor-texto-2);
+  font-size: var(--texto-xs);
+}
+.lateral-lista h4 {
+  margin: 8px 4px 2px;
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.lateral-lista button {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  padding: 3px 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  font-size: var(--texto-xs);
+  text-align: left;
+}
+.lateral-lista button:hover {
+  background: var(--cor-hover);
+}
+.lateral-lista button span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lateral-lista button small {
+  color: var(--cor-texto-2);
+}
+.git-ramo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--texto-sm);
+}
+.git-ramo .botao-icone {
+  margin-left: auto;
+}
+.git-ramo small {
+  color: var(--cor-texto-2);
+}
+.git-commit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.git-commit .botao {
+  justify-content: center;
+}
+.git-modificado,
+.lateral-lista button small.git-modificado {
+  color: var(--cor-aviso);
+}
+.git-novo,
+.lateral-lista button small.git-novo {
+  color: var(--cor-sucesso);
+}
+.git-apagado,
+.git-conflito,
+.lateral-lista button small.git-apagado,
+.lateral-lista button small.git-conflito {
+  color: var(--cor-perigo);
+}
+.comparar-nome {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--texto-sm);
+}
+.etiqueta.perigo {
+  color: var(--cor-perigo);
+  background: var(--cor-perigo-suave);
+}
+
+/* ---------- prévia ---------- */
+.previa {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.previa-topo {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px var(--esp-2);
+  background: var(--cor-superficie);
+  border-bottom: 1px solid var(--cor-borda);
+}
+.previa-topo .campo {
+  height: 30px;
+  padding: 0 10px;
+}
+.previa iframe {
+  flex: 1;
+  min-height: 0;
+  border: 0;
+  background: #fff;
+}
+.previa-erro {
+  margin: 0;
+  padding: 6px var(--esp-4);
+  color: var(--cor-perigo);
+  font-size: var(--texto-sm);
+}
+
+/* ---------- plano, comandos e rascunho ---------- */
+.plano {
+  flex-shrink: 0;
+  max-height: 40%;
+  display: flex;
+  flex-direction: column;
+  border-bottom: 1px solid var(--cor-borda);
+  background: var(--cor-superficie);
+}
+.plano header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px 6px 12px;
+}
+.plano-titulo {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: var(--texto-sm);
+}
+.plano-titulo span {
+  color: var(--cor-texto-2);
+}
+.plano .botao {
+  height: 28px;
+  padding: 0 10px;
+}
+.plano progress {
+  appearance: none;
+  width: 100%;
+  height: 2px;
+  border: 0;
+  flex-shrink: 0;
+}
+.plano progress::-webkit-progress-bar {
+  background: var(--cor-borda);
+}
+.plano progress::-webkit-progress-value {
+  background: var(--cor-ia);
+}
+.plano ol {
+  list-style: none;
+  margin: 0;
+  padding: 8px 12px;
+  overflow-y: auto;
+  font-size: var(--texto-xs);
+}
+.plano li {
+  display: flex;
+  gap: 8px;
+  padding: 3px 0;
+  color: var(--cor-texto-2);
+}
+.plano li svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.plano li.feita svg {
+  color: var(--cor-sucesso);
+}
+.plano li.proxima {
+  color: var(--cor-texto);
+}
+.comandos h4 {
+  margin: 0 0 6px;
+  font-size: var(--texto-xs);
+  font-weight: 500;
+  color: var(--cor-texto-2);
+}
+.comando {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--cor-borda);
+  border-radius: var(--raio-sm);
+  background: var(--cor-superficie);
+}
+.comando + .comando {
+  margin-top: 6px;
+}
+.comando > div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.comando code {
+  font-family: var(--fonte-mono);
+  font-size: var(--texto-xs);
+  overflow-wrap: anywhere;
+}
+.comando small {
+  color: var(--cor-texto-2);
+  font-size: var(--texto-xs);
+}
+.comando .botao {
+  height: 28px;
+  padding: 0 10px;
+}
+.barra-rascunho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.barra-rascunho .botao {
+  height: 30px;
+  padding: 0 10px;
+}
+.barra-rascunho-info {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--cor-ia);
+  font-size: var(--texto-xs);
+  text-align: left;
+}
+.code-painel.lateral {
+  flex-direction: column;
+}
+.code-painel.lateral > :last-child {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+}
+.code-painel.lateral > .lateral-abas {
+  flex: none;
+  width: 100%;
+}

@@ -52,7 +52,9 @@ export function Explorador({ codigo, avisar }: { codigo: Codigo; avisar: Avisar 
     setPedido(null);
   };
 
+  const marcas = new Map(codigo.git?.git ? codigo.git.arquivos.map((a) => [a.caminho, a.tipo]) : []);
   const linha = (item: ItemArvore, nivel: number) => {
+    const marca = marcas.get(item.caminho);
     const aberta = abertas.has(item.caminho);
     const anexado = codigo.anexos.includes(item.caminho);
     return (
@@ -79,7 +81,7 @@ export function Explorador({ codigo, avisar }: { codigo: Codigo; avisar: Avisar 
               <File size={15} className="icone-arquivo" />
             </>
           )}
-          <span className="arvore-nome">{item.nome}</span>
+          <span className={`arvore-nome ${marca ? `git-${marca}` : ""}`}>{item.nome}</span>
           {anexado && <Paperclip size={12} className="icone-anexo" />}
         </button>
         {item.tipo === "pasta" && aberta && (arvore[item.caminho] ?? []).map((filho) => linha(filho, nivel + 1))}

@@ -59,7 +59,7 @@ class Assistente:
         """
         self.cfg = cfg
         self.canal = canal
-        # Texto acrescentado ao prompt a cada pergunta (ex.: o projeto aberto no Zeus CODE).
+        # Texto acrescentado ao prompt a cada pergunta (ex.: as notas do projeto da conversa).
         self.contexto_extra = contexto_extra
         self.llm = llm
         self.registro = registro
@@ -161,13 +161,9 @@ class Assistente:
         tratamento = self.cfg.assistente.tratamento
         turno: list[dict[str, Any]] = [{"role": "user", "content": texto}]
         # Só as ferramentas relevantes: economiza tokens (o Groq grátis tem 8 mil/min).
-        if self.canal == "code":
-            # O registro do Zeus CODE é pequeno e todo ele é relevante: sem roteador.
-            oferecidas, detectadas = list(self.registro.listar()), set()
-        else:
-            oferecidas, detectadas = roteador.selecionar(
-                texto, self.registro.listar(), self._categorias_anteriores
-            )
+        oferecidas, detectadas = roteador.selecionar(
+            texto, self.registro.listar(), self._categorias_anteriores
+        )
         self._categorias_anteriores = detectadas
         ferramentas = [s.para_openai() for s in oferecidas]
         log.info("Ferramentas oferecidas: %s", [s.nome for s in oferecidas])

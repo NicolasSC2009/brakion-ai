@@ -61,7 +61,7 @@ export function Conversa({ mensagens, carregando, geracao, conversaId, composer,
                   <Logo tamanho={18} />
                 </div>
                 <div className="msg-ia-corpo">
-                  {m.ferramentas?.map((f) => <AtividadeFerramenta key={f.id} ferramenta={f} />)}
+                  <Acoes ferramentas={m.ferramentas} />
                   {m.status === "erro" ? (
                     <p className="erro-msg">
                       <AlertTriangle size={15} /> Não consegui responder: {m.conteudo.replace(/^Erro: /, "")}
@@ -111,7 +111,8 @@ export function Pensando({ geracao }: { geracao: Geracao }) {
         <Logo tamanho={18} />
       </div>
       <div className="msg-ia-corpo">
-        {geracao.ferramentas.map((f) => (
+        {geracao.ferramentas.length > 6 && <p className="mais-acoes">+{geracao.ferramentas.length - 6} ações antes</p>}
+        {geracao.ferramentas.slice(-6).map((f) => (
           <AtividadeFerramenta key={f.id} ferramenta={f} />
         ))}
         <p className="pensando-texto">
@@ -120,7 +121,7 @@ export function Pensando({ geracao }: { geracao: Geracao }) {
             <i />
             <i />
           </span>
-          {usando ? "Usando ferramenta" : "Pensando"}
+          {geracao.status ?? (usando ? "Usando ferramenta" : "Pensando")}
           {segundos >= 2 && <span className="segundos">{segundos} s</span>}
         </p>
       </div>
@@ -128,7 +129,34 @@ export function Pensando({ geracao }: { geracao: Geracao }) {
   );
 }
 
+/** O que foi feito numa resposta já pronta; muitas ações ficam recolhidas. */
+export function Acoes({ ferramentas }: { ferramentas?: Ferramenta[] | null }) {
+  if (!ferramentas?.length) return null;
+  const lista = ferramentas.map((f) => <AtividadeFerramenta key={f.id} ferramenta={f} />);
+  if (ferramentas.length <= 4) return <>{lista}</>;
+  const falhas = ferramentas.filter((f) => f.ok === false).length;
+  return (
+    <details className="acoes">
+      <summary>
+        {ferramentas.length} ações{falhas > 0 && ` (${falhas} com problema)`}
+      </summary>
+      {lista}
+    </details>
+  );
+}
+
 const NOMES_FERRAMENTA: Record<string, string> = {
+  ler_arquivo: "Lendo arquivo",
+  encontrar_arquivos: "Procurando arquivos",
+  buscar_no_codigo: "Procurando no código",
+  ver_rascunho: "Conferindo o rascunho",
+  versao_pacote: "Conferindo versões",
+  escrever_arquivo: "Escrevendo arquivo",
+  editar_arquivo: "Editando arquivo",
+  excluir_arquivo: "Propondo exclusão",
+  definir_plano: "Planejando",
+  concluir_etapa: "Etapa pronta",
+  sugerir_comandos: "Sugerindo comandos",
   abrir_app: "Abrindo aplicativo",
   fechar_app: "Fechando aplicativo",
   abrir_site: "Abrindo site",

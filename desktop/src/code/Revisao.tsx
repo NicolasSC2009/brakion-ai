@@ -1,5 +1,5 @@
 import { DiffEditor } from "@monaco-editor/react";
-import { Check, Columns2, FileDiff, FilePlus2, Rows2, X } from "lucide-react";
+import { Check, Columns2, FileDiff, FilePlus2, FileX2, Rows2, X } from "lucide-react";
 import { useState } from "react";
 import type { Proposta } from "../api/tipos";
 import { contarLinhas } from "./diff";
@@ -42,6 +42,9 @@ export function Revisao({ codigo, aoFechar }: { codigo: Codigo; aoFechar: () => 
   return (
     <div className="revisao">
       <div className="revisao-topo">
+        <button type="button" className="botao" onClick={aoFechar}>
+          Voltar ao editor
+        </button>
         <div className="revisao-abas" role="tablist" aria-label="Alterações propostas">
           {pendentes.map((p) => (
             <button
@@ -53,7 +56,7 @@ export function Revisao({ codigo, aoFechar }: { codigo: Codigo; aoFechar: () => 
               title={p.caminho}
               onClick={() => setSelecionada(p.id)}
             >
-              {p.novo_arquivo ? <FilePlus2 size={14} /> : <FileDiff size={14} />}
+              {p.excluir ? <FileX2 size={14} /> : p.novo_arquivo ? <FilePlus2 size={14} /> : <FileDiff size={14} />}
               <span>{p.caminho.split("/").pop()}</span>
             </button>
           ))}
@@ -78,6 +81,7 @@ export function Revisao({ codigo, aoFechar }: { codigo: Codigo; aoFechar: () => 
       </div>
       <div className="revisao-info">
         <strong title={proposta.caminho}>{proposta.caminho}</strong>
+        {proposta.excluir && <span className="etiqueta perigo">excluir</span>}
         {proposta.novo_arquivo && <span className="etiqueta">arquivo novo</span>}
         <span className="contagem">
           <span className="mais">+{adicionadas}</span> <span className="menos">−{removidas}</span>

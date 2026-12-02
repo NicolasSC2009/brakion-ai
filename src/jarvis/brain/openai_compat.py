@@ -19,6 +19,7 @@ from jarvis.brain.llm import (
     ChamadasFerramenta,
     Evento,
     LLMErroDefinitivo,
+    LLMErroTamanho,
     LLMErroTransitorio,
     Mensagem,
     TextoParcial,
@@ -157,6 +158,8 @@ class ProvedorOpenAICompat:
         ) as erro:
             raise LLMErroTransitorio(_descrever(erro), _retry_after(erro)) from erro
         except openai.APIError as erro:
+            if getattr(erro, "status_code", None) == 413:
+                raise LLMErroTamanho(_descrever(erro)) from erro
             # 401 (chave inválida), 404 (modelo não existe), 400 (pedido rejeitado)...
             raise LLMErroDefinitivo(_descrever(erro)) from erro
 

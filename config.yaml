@@ -98,6 +98,17 @@ programacao:
     - {provedor: groq, modelo: qwen/qwen3.8-27b}
     - {provedor: groq, modelo: openai/gpt-oss-120b, esforco_raciocinio: medium}
     - {provedor: gemini, modelo: gemini-3.8-flash, esforco_raciocinio: low}
+  # Agente do Zeus CODE (tarefas longas): precisa aceitar muito contexto. O código do projeto
+  # aberto vai para estes provedores; arquivos de senhas (.env, chaves) nunca vão.
+  agente:
+    - {provedor: gemini, modelo: gemini-4-hydrogen}
+    - {provedor: gemini, modelo: gemini-3.5-flash}
+    - {provedor: gemini, modelo: gemini-3.5-flash-lite}
+    - {provedor: gemini, modelo: gemini-3.1-flash-lite}
+    - {provedor: gemini, modelo: gemini-3.8-flash}  # fora do ar (503) em dez/2026
+    - {provedor: groq, modelo: qwen/qwen3.8-27b}
+    - {provedor: groq, modelo: openai/gpt-oss-120b, esforco_raciocinio: medium}
+  max_rodadas_agente: 60
   # Teto do contexto do projeto mandado junto (estrutura, dependências, arquivos parecidos).
   max_contexto_chars: 12000
   # Onde procurar projetos (pastas com .git, package.json, pyproject.toml...).

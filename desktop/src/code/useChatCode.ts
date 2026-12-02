@@ -5,7 +5,14 @@ import { api, apiCode } from "../api/cliente";
 import type { EstadoConexao, EventoChat, Mensagem, ModoCode } from "../api/tipos";
 import type { Geracao, PedidoConfirmacao } from "../lib/useSpike";
 
-const FERRAMENTAS_DE_PROPOSTA = new Set(["propor_alteracao", "criar_arquivo"]);
+const MEXEM_NO_RASCUNHO = new Set([
+  "escrever_arquivo",
+  "editar_arquivo",
+  "excluir_arquivo",
+  "definir_plano",
+  "concluir_etapa",
+  "sugerir_comandos",
+]);
 
 export function useChatCode(
   workspaceId: string | null,
@@ -19,6 +26,7 @@ export function useChatCode(
   const [geracao, setGeracao] = useState<Geracao | null>(null);
   const [confirmacao, setConfirmacao] = useState<PedidoConfirmacao | null>(null);
   const conversaRef = useRef<number | null>(null);
+  const espera = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const aoPropostaRef = useRef(aoProposta);
   conversaRef.current = conversaId;
   aoPropostaRef.current = aoProposta;
@@ -66,9 +74,16 @@ export function useChatCode(
             const { tipo: _t, ...dados } = e;
             const outras = g.ferramentas.filter((f) => f.id !== dados.id);
             const antes = g.ferramentas.find((f) => f.id === dados.id);
-            return { ...g, ferramentas: [...outras, { ...antes, ...dados }].sort((a, b) => a.id - b.id) };
+            return { ...g, status: undefined, ferramentas: [...outras, { ...antes, ...dados }].sort((a, b) => a.id - b.id) };
           });
-          if (e.estado === "fim" && FERRAMENTAS_DE_PROPOSTA.has(e.nome)) aoPropostaRef.current();
+          if (e.estado === "fim" && MEXEM_NO_RASCUNHO.has(e.nome)) {
+            // Várias ferramentas seguidas: atualiza uma vez só.
+            clearTimeout(espera.current);
+            espera.current = setTimeout(() => aoPropostaRef.current(), 400);
+          }
+          break;
+        case "status":
+          setGeracao((g) => g && { ...g, status: e.texto });
           break;
         case "confirmar":
           setConfirmacao({ id: e.id, pergunta: e.pergunta });
@@ -78,10 +93,12 @@ export function useChatCode(
           avisar("aviso", "O tempo para confirmar acabou. Nada foi feito.");
           break;
         case "fim":
+          aoPropostaRef.current();
           if (daqui(e.mensagem.conversa_id)) setMensagens((m) => [...m, e.mensagem]);
           setGeracao(null);
           break;
         case "cancelado":
+          aoPropostaRef.current();
           setGeracao(null);
           setConfirmacao(null);
           break;

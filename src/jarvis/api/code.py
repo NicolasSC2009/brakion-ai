@@ -1,13 +1,6 @@
-"""Zeus CODE no servidor: workspaces, arquivos, propostas da IA, agente e terminal.
+"""Zeus CODE no servidor: workspaces, arquivos, propostas, git e terminal.
 
-O agente do CODE é o MESMO cérebro (Assistente, canal "code") com um registro de
-ferramentas próprio:
-- ler / listar / buscar: só dentro do projeto aberto; arquivos de segredo nunca são lidos;
-- propor_alteracao / criar_arquivo: o "programador" (modelo de código) escreve, mas o
-  resultado vira uma PROPOSTA. Nada é gravado até você aceitar no diff. No modo
-  Consulta, nem proposta é feita;
-- git e tarefas do projeto: as skills que já existiam (lista fechada de programas,
-  confirmação nas arriscadas), apontando para o projeto aberto.
+O agente (ferramentas, instruções e laço) está em `agente.py`.
 
 O terminal é seu: o que você digita vai para um PowerShell/CMD de verdade, na pasta do
 projeto. O agente NÃO digita no terminal.
@@ -19,228 +12,33 @@ import asyncio
 import hashlib
 import json
 import logging
+import re
 import shutil
 import threading
-from dataclasses import dataclass, field
-from typing import Annotated, Any
+from pathlib import Path
+from typing import Any
 
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
 
-from jarvis.api.workspace import CaminhoInvalido, Conflito, Workspace
+from jarvis.api.agente import (
+    MODOS,
+    AssistenteCode,
+    ContextoCode,
+    registro_code,
+)
+from jarvis.api.workspace import CaminhoInvalido, Conflito, Workspace, validar_raiz
 from jarvis.config import RAIZ_PROJETO
-from jarvis.dev.contexto import arvore, montar_contexto
-from jarvis.dev.git import parece_segredo
+from jarvis.dev import git
 from jarvis.dev.projetos import Projeto
-from jarvis.skills.base import Risco, SkillContext, SkillResult, skill
-from jarvis.skills.registry import REGISTRO, SkillRegistry
+
+__all__ = ["MODOS", "AssistenteCode", "ContextoCode", "registro_code"]
 
 log = logging.getLogger(__name__)
 
 PASTA_BACKUPS = RAIZ_PROJETO / "data" / "backups"
-MODOS = ("consulta", "assistido")
-MAX_ANEXOS_CHARS = 10_000
-MAX_LEITURA_IA = 12_000
-
-
-@dataclass
-class ContextoCode:
-    """O que o agente sabe do momento: projeto aberto, modo e arquivos anexados."""
-
-    workspace: Workspace
-    modo: str = "assistido"
-    anexos: list[str] = field(default_factory=list)
-    arquivo_aberto: str | None = None
-
-
-def _code(ctx: SkillContext) -> ContextoCode:
-    if ctx.code is None:
-        raise RuntimeError("nenhum projeto aberto no Zeus CODE")
-    return ctx.code
-
-
-# ================================================================ ferramentas do agente
-
-REGISTRO_CODE = SkillRegistry()
-Caminho = Annotated[
-    str, Field(description="Caminho relativo ao projeto.", min_length=1, max_length=300)
-]
-
-
-@skill("ler_arquivo", registro=REGISTRO_CODE)
-def ler_arquivo(ctx: SkillContext, caminho: Caminho) -> SkillResult:
-    """Lê um arquivo do projeto aberto."""
-    code = _code(ctx)
-    if parece_segredo(caminho):
-        return SkillResult(False, "Esse arquivo parece guardar senhas ou chaves; não leio.")
-    try:
-        lido = code.workspace.ler(caminho)
-    except (FileNotFoundError, CaminhoInvalido) as erro:
-        return SkillResult(False, f"Não li {caminho}: {erro}")
-    if lido["conteudo"] is None:
-        return SkillResult(False, f"Não li {caminho}: {lido['motivo']}")
-    conteudo = lido["conteudo"]
-    cortado = len(conteudo) > MAX_LEITURA_IA
-    return SkillResult(
-        True,
-        f"Conteúdo de {lido['caminho']}" + (" (só o começo: arquivo grande)" if cortado else ""),
-        {"conteudo": conteudo[:MAX_LEITURA_IA]},
-    )
-
-
-@skill("listar_arquivos", registro=REGISTRO_CODE)
-def listar_arquivos(
-    ctx: SkillContext,
-    pasta: Annotated[str, Field(description="Pasta relativa; vazio = raiz.", max_length=300)] = "",
-) -> SkillResult:
-    """Lista arquivos e pastas de uma pasta do projeto."""
-    code = _code(ctx)
-    try:
-        itens = code.workspace.listar(pasta)
-    except (FileNotFoundError, CaminhoInvalido) as erro:
-        return SkillResult(False, f"Não listei {pasta or 'a raiz'}: {erro}")
-    nomes = [i.caminho + ("/" if i.tipo == "pasta" else "") for i in itens if not i.pesada][:200]
-    return SkillResult(True, f"{len(nomes)} itens", {"itens": nomes})
-
-
-@skill("buscar_no_codigo", registro=REGISTRO_CODE)
-def buscar_no_codigo(
-    ctx: SkillContext,
-    texto: Annotated[str, Field(description="Trecho a procurar.", min_length=2, max_length=200)],
-) -> SkillResult:
-    """Procura um trecho de texto nos arquivos do projeto (linhas que contêm o trecho)."""
-    achados = _code(ctx).workspace.buscar_texto(texto)
-    achados = [a for a in achados if not parece_segredo(a["caminho"])]
-    if not achados:
-        return SkillResult(True, f"Nada encontrado para {texto}.")
-    return SkillResult(True, f"{len(achados)} ocorrências", {"ocorrencias": achados})
-
-
-async def _gerar_proposta(ctx: SkillContext, caminho: str, pedido: str, novo_arquivo: bool):
-    code = _code(ctx)
-    if code.modo == "consulta":
-        return SkillResult(False, "Modo Consulta: só analiso e respondo, sem propor alterações.")
-    if parece_segredo(caminho):
-        return SkillResult(False, "Não mexo em arquivos de senhas ou chaves.")
-    ws = code.workspace
-    try:
-        alvo = ws.resolver(caminho, deve_existir=False)
-    except CaminhoInvalido as erro:
-        return SkillResult(False, f"Caminho inválido: {erro}")
-    if novo_arquivo and alvo.exists():
-        return SkillResult(False, f"{caminho} já existe; use propor_alteracao.")
-    if not novo_arquivo and not alvo.is_file():
-        return SkillResult(False, f"{caminho} não existe; use criar_arquivo.")
-    relativo = ws.relativo(alvo)
-    contexto = await asyncio.to_thread(
-        montar_contexto, ws.raiz, ws.nome, relativo, pedido, 6000, not novo_arquivo
-    )
-    programador = ctx.dev.programador(ctx.config)
-    from jarvis.brain.llm import LLMErro
-
-    try:
-        if novo_arquivo:
-            resposta = await programador.escrever(pedido, contexto, relativo, False)
-        else:
-            lido = ws.ler(relativo)
-            if lido["conteudo"] is None:
-                return SkillResult(False, f"Não altero {relativo}: {lido['motivo']}")
-            resposta = await programador.alterar(relativo, lido["conteudo"], pedido, contexto)
-    except LLMErro:
-        return SkillResult(False, "Os modelos de programação não responderam agora.")
-    arquivos = [(c, t) for c, t in resposta.arquivos if c.replace("\\", "/") == relativo]
-    arquivos = arquivos or resposta.arquivos[:1]
-    if not arquivos:
-        return SkillResult(False, "O modelo não devolveu o arquivo. Tente pedir de novo.")
-    novo = arquivos[0][1]
-    if not novo_arquivo and novo.strip() == ws.ler(relativo)["conteudo"].strip():
-        return SkillResult(True, "O modelo não viu nada para mudar nesse arquivo.")
-    proposta = ws.propor(relativo, novo, resposta.resumo or pedido)
-    return SkillResult(
-        True,
-        f"Proposta #{proposta.id} para {relativo} pronta para revisão no diff "
-        "(nada foi gravado ainda).",
-        {"proposta": proposta.id, "resumo": resposta.resumo},
-    )
-
-
-@skill("propor_alteracao", registro=REGISTRO_CODE, risco=Risco.MEDIO)
-async def propor_alteracao(
-    ctx: SkillContext,
-    caminho: Caminho,
-    pedido: Annotated[
-        str, Field(description="O que mudar, com detalhes.", min_length=3, max_length=3000)
-    ],
-) -> SkillResult:
-    """Prepara uma alteração num arquivo existente. Vira proposta: o usuário revisa e aceita."""
-    return await _gerar_proposta(ctx, caminho, pedido, novo_arquivo=False)
-
-
-@skill("criar_arquivo", registro=REGISTRO_CODE, risco=Risco.MEDIO)
-async def criar_arquivo(
-    ctx: SkillContext,
-    caminho: Caminho,
-    pedido: Annotated[
-        str, Field(description="O que o arquivo deve conter.", min_length=3, max_length=3000)
-    ],
-) -> SkillResult:
-    """Prepara um arquivo novo. Vira proposta: só é criado se o usuário aceitar."""
-    return await _gerar_proposta(ctx, caminho, pedido, novo_arquivo=True)
-
-
-# Skills do Jarvis que também valem no CODE (agem no "projeto atual" = o workspace).
-SKILLS_DO_JARVIS = (
-    "status_git", "historico_git", "mudancas_git", "fazer_commit", "listar_tarefas", "rodar_tarefa",
-)  # fmt: skip
-
-
-def registro_code() -> SkillRegistry:
-    """O registro do CODE com as skills do Jarvis (copiadas depois de descobertas)."""
-    for nome in SKILLS_DO_JARVIS:
-        existente = REGISTRO.obter(nome)
-        if existente is not None and REGISTRO_CODE.obter(nome) is None:
-            REGISTRO_CODE.registrar(existente)
-    return REGISTRO_CODE
-
-
-def contexto_para_prompt(code: ContextoCode) -> str:
-    """Texto acrescentado ao prompt do agente a cada pergunta."""
-    ws = code.workspace
-    arquivos = arvore(ws.raiz)[:80]
-    modo = (
-        "Consulta: você só analisa e responde; não propõe alterações."
-        if code.modo == "consulta"
-        else "Assistido: para mudar código, use propor_alteracao ou criar_arquivo; o usuário "
-        "revisa o diff e decide. Você nunca grava nada direto."
-    )
-    partes = [
-        "Você está no Zeus CODE, o ambiente de programação do Zeus.AI.",
-        f"Projeto aberto: {ws.nome} ({ws.raiz}). Modo: {modo}",
-        "- Leia os arquivos antes de opinar sobre eles (ler_arquivo, buscar_no_codigo).",
-        "- Depois de propor, diga em uma ou duas frases o que preparou e que está esperando a "
-        "revisão no diff. Nunca diga que alterou ou criou algo: só propôs.",
-        "- Comandos: só as tarefas do projeto (rodar_tarefa) e o git das ferramentas. Para "
-        "qualquer outro comando, sugira que o usuário rode no terminal do Zeus CODE.",
-        "Arquivos do projeto (parcial):\n" + "\n".join(arquivos),
-    ]
-    if code.arquivo_aberto:
-        partes.append(f"Arquivo aberto no editor agora: {code.arquivo_aberto}")
-    usados = 0
-    for caminho in code.anexos:
-        if parece_segredo(caminho):
-            continue
-        try:
-            lido = ws.ler(caminho)
-        except (FileNotFoundError, CaminhoInvalido):
-            continue
-        if lido["conteudo"] is None:
-            continue
-        trecho = lido["conteudo"][: max(0, MAX_ANEXOS_CHARS - usados)]
-        if not trecho:
-            break
-        usados += len(trecho)
-        partes.append(f"--- {lido['caminho']} (anexado pelo usuário) ---\n{trecho}")
-    return "\n\n".join(partes)
+PASTA_RASCUNHOS = RAIZ_PROJETO / "data" / "code"
+_NOME_PROJETO = re.compile(r"^[\w][\w .-]{0,60}$")
 
 
 # ================================================================ rotas HTTP
@@ -261,6 +59,15 @@ class CriarItem(BaseModel):
     tipo: str = Field(pattern="^(arquivo|pasta)$")
 
 
+class NovoProjeto(BaseModel):
+    pasta: str = Field(min_length=3, max_length=400)
+    nome: str = Field(min_length=1, max_length=61)
+
+
+class MensagemCommit(BaseModel):
+    mensagem: str = Field(min_length=3, max_length=200)
+
+
 class Renomear(BaseModel):
     de: str = Field(min_length=1, max_length=500)
     para: str = Field(min_length=1, max_length=500)
@@ -274,9 +81,12 @@ class Workspaces:
         self._lixeira = lixeira
 
     def abrir(self, caminho: str) -> tuple[str, Workspace]:
-        ws = Workspace(caminho, PASTA_BACKUPS, self._lixeira)
-        id_ = hashlib.sha256(str(ws.raiz).lower().encode()).hexdigest()[:12]
-        self._por_id.setdefault(id_, ws)
+        raiz = validar_raiz(caminho)
+        id_ = hashlib.sha256(str(raiz).lower().encode()).hexdigest()[:12]
+        if id_ not in self._por_id:
+            self._por_id[id_] = Workspace(
+                raiz, PASTA_BACKUPS, self._lixeira, PASTA_RASCUNHOS / f"{id_}.json"
+            )
         return id_, self._por_id[id_]
 
     def obter(self, id_: str) -> Workspace:
@@ -320,6 +130,26 @@ def criar_rotas(estado: Any, dependencias: list) -> APIRouter:
         try:
             id_, ws = workspaces.abrir(corpo.caminho)
         except CaminhoInvalido as erro:
+            raise HTTPException(400, str(erro)) from erro
+        return {"id": id_, "nome": ws.nome, "raiz": str(ws.raiz)}
+
+    @rotas.post("/novo", status_code=201)
+    def novo_projeto(corpo: NovoProjeto) -> dict:
+        """Cria uma pasta VAZIA para um projeto novo, onde você escolheu, e abre."""
+        nome = corpo.nome.strip()
+        if not _NOME_PROJETO.match(nome) or nome.endswith("."):
+            raise HTTPException(400, "use letras, números, espaço, ponto, hífen ou _ no nome")
+        pai = Path(corpo.pasta).expanduser()
+        if not pai.is_absolute() or not pai.is_dir():
+            raise HTTPException(400, "escolha uma pasta que existe")
+        alvo = pai / nome
+        if alvo.exists():
+            raise HTTPException(409, "já existe uma pasta com esse nome aí")
+        alvo.mkdir()
+        try:
+            id_, ws = workspaces.abrir(str(alvo))
+        except CaminhoInvalido as erro:
+            alvo.rmdir()
             raise HTTPException(400, str(erro)) from erro
         return {"id": id_, "nome": ws.nome, "raiz": str(ws.raiz)}
 
@@ -374,6 +204,93 @@ def criar_rotas(estado: Any, dependencias: list) -> APIRouter:
     @rotas.get("/{ws_id}/propostas")
     def propostas(ws_id: str) -> list[dict]:
         return [p.para_json() for p in workspaces.obter(ws_id).propostas()]
+
+    @rotas.get("/{ws_id}/rascunho")
+    def rascunho(ws_id: str) -> dict:
+        ws = workspaces.obter(ws_id)
+        return {
+            "plano": ws.plano,
+            "comandos": ws.comandos,
+            "pode_desfazer": ws.pode_desfazer(),
+        }
+
+    @rotas.delete("/{ws_id}/plano", status_code=204)
+    def limpar_plano(ws_id: str) -> None:
+        ws = workspaces.obter(ws_id)
+        ws.definir_plano([])
+        ws.sugerir_comandos([])
+
+    @rotas.post("/{ws_id}/propostas/aceitar-todas")
+    def aceitar_todas(ws_id: str) -> list[dict]:
+        return [p.para_json() for p in workspaces.obter(ws_id).aceitar_todas()]
+
+    @rotas.post("/{ws_id}/propostas/rejeitar-todas")
+    def rejeitar_todas(ws_id: str) -> list[dict]:
+        return [p.para_json() for p in workspaces.obter(ws_id).rejeitar_todas()]
+
+    @rotas.post("/{ws_id}/desfazer")
+    def desfazer(ws_id: str) -> dict:
+        try:
+            return workspaces.obter(ws_id).desfazer_lote()
+        except KeyError as erro:
+            raise HTTPException(409, "nada a desfazer") from erro
+        except (OSError, RuntimeError, CaminhoInvalido, Conflito) as erro:
+            raise _erro_arquivo(erro) from erro
+
+    # ------------------------------------------------------------ git (só leitura e commit)
+
+    def _permitidos() -> list[str]:
+        return estado.cfg.programacao.programas_permitidos
+
+    @rotas.get("/{ws_id}/git")
+    def git_status(ws_id: str) -> dict:
+        ws = workspaces.obter(ws_id)
+        try:
+            # Só a raiz do próprio projeto: pasta dentro de outro repositório não conta.
+            if not (ws.raiz / ".git").exists():
+                return {"git": False}
+            st = git.status(ws.raiz, _permitidos())
+        except Exception as erro:
+            log.info("git status: %s", erro)
+            return {"git": False}
+        arquivos = [
+            *({"caminho": c, "tipo": "modificado"} for c in st.modificados),
+            *({"caminho": c, "tipo": "novo"} for c in st.novos_adicionados),
+            *({"caminho": c, "tipo": "novo"} for c in st.nao_rastreados),
+            *({"caminho": c, "tipo": "apagado"} for c in st.apagados),
+            *({"caminho": c, "tipo": "conflito"} for c in st.conflitos),
+        ]
+        return {"git": True, "ramo": st.ramo, "a_frente": st.a_frente, "arquivos": arquivos}
+
+    @rotas.get("/{ws_id}/git/original")
+    def git_original(ws_id: str, caminho: str) -> dict:
+        """O arquivo como está no último commit (para comparar no diff)."""
+        ws = workspaces.obter(ws_id)
+        try:
+            relativo = ws.relativo(ws.resolver(caminho, deve_existir=False))
+        except CaminhoInvalido as erro:
+            raise _erro_arquivo(erro) from erro
+        execucao = git.rodar(
+            ["git", "show"], ws.raiz, _permitidos(), git.TIMEOUT_LEITURA_S, [f"HEAD:{relativo}"]
+        )
+        return {"conteudo": execucao.saida if execucao.ok else ""}
+
+    @rotas.post("/{ws_id}/git/commit")
+    def git_commit(ws_id: str, corpo: MensagemCommit) -> dict:
+        ws = workspaces.obter(ws_id)
+        if not (ws.raiz / ".git").exists():
+            raise HTTPException(400, "este projeto não usa git")
+        try:
+            st = git.status(ws.raiz, _permitidos())
+            if st.conflitos:
+                raise HTTPException(409, "há conflitos para resolver antes do commit")
+            seguros, barrados = git.arquivos_novos_seguros(st)
+            execucao = git.commit(ws.raiz, _permitidos(), corpo.mensagem, seguros)
+        except (ValueError, git.ErroGit) as erro:
+            raise HTTPException(400, str(erro)) from erro
+        if not execucao.ok:
+            raise HTTPException(400, execucao.saida.strip()[-300:] or "o commit falhou")
+        return {"fora": barrados}
 
     @rotas.post("/{ws_id}/propostas/{id_}/{acao}")
     def decidir(ws_id: str, id_: int, acao: str) -> dict:
