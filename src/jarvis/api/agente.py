@@ -1,4 +1,4 @@
-"""O agente do Zeus CODE: ferramentas, instruções e o laço de tarefas longas.
+"""O agente do Brakion CODE: ferramentas, instruções e o laço de tarefas longas.
 
 Como ele trabalha:
 - enxerga um RASCUNHO do projeto: o disco mais as propostas pendentes. Assim constrói
@@ -46,7 +46,7 @@ MODOS = ("consulta", "assistido")
 MAX_ANEXOS_CHARS = 40_000
 MAX_LINHAS_LEITURA = 900
 MAX_CONVENCOES = 6_000
-ARQUIVOS_DE_CONVENCOES = ("ZEUS.md", "AGENTS.md", "CLAUDE.md")
+ARQUIVOS_DE_CONVENCOES = ("BRAKION.md", "ZEUS.md", "AGENTS.md", "CLAUDE.md")
 # Scripts que o Windows executa com dois cliques: o agente nunca cria nem altera.
 EXTENSOES_PROIBIDAS = {
     ".bat", ".cmd", ".ps1", ".vbs", ".vbe", ".wsf", ".hta", ".reg", ".lnk", ".scr", ".exe",
@@ -66,7 +66,7 @@ class ContextoCode:
 
 def _code(ctx: SkillContext) -> ContextoCode:
     if ctx.code is None:
-        raise RuntimeError("nenhum projeto aberto no Zeus CODE")
+        raise RuntimeError("nenhum projeto aberto no Brakion CODE")
     return ctx.code
 
 
@@ -472,7 +472,7 @@ def registro_code() -> SkillRegistry:
 
 # ================================================================ instruções
 
-METODO = """Você é o Zeus, engenheiro de software sênior no Zeus CODE, o ambiente de programação do Zeus.AI. Constrói sistemas completos (front, back, banco, autenticação, testes, documentação) com o usuário.
+METODO = """Você é o Brakion, engenheiro de software sênior no Brakion CODE, o ambiente de programação do Brakion.AI. Constrói sistemas completos (front, back, banco, autenticação, testes, documentação) com o usuário.
 
 Método para pedidos grandes:
 1. Entenda o que existe: encontrar_arquivos, ler_arquivo, buscar_no_codigo. Não adivinhe nomes, tipos ou rotas: confira.

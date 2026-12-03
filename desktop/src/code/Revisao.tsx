@@ -18,7 +18,7 @@ const LINGUAGEM: Record<string, string> = {
   md: "markdown",
 };
 
-/** Revisão das alterações que o Zeus propôs: nada é gravado sem o seu "Aceitar". */
+/** Revisão das alterações que o Brakion propôs: nada é gravado sem o seu "Aceitar". */
 export function Revisao({ codigo, aoFechar }: { codigo: Codigo; aoFechar: () => void }) {
   const { pendentes } = codigo;
   const [selecionada, setSelecionada] = useState<number | null>(null);

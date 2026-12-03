@@ -13,7 +13,7 @@ import { useChatCode } from "./useChatCode";
 
 type Avisar = (tipo: "sucesso" | "info" | "aviso" | "erro", texto: string) => void;
 
-/** Chat do Zeus CODE: mesma inteligência, com o contexto do projeto aberto. */
+/** Chat do Brakion CODE: mesma inteligência, com o contexto do projeto aberto. */
 export function ChatCode({
   codigo,
   avisar,

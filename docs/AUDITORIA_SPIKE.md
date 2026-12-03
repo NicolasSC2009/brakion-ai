@@ -1,4 +1,4 @@
-# Auditoria do Jarvis (base do Zeus.AI)
+# Auditoria do Jarvis (base do Brakion.AI)
 
 Data: 01/12/2026. Feita lendo o código, rodando a suíte de testes e com testes ao vivo
 feitos ao longo do desenvolvimento (fases F1–F10). Nenhum arquivo original foi alterado
@@ -59,9 +59,9 @@ lista fechada, contexto de projeto, "programador" com modelo de código).
 
 ## Limitações encontradas
 
-- **Wake word**: o modelo pronto do openWakeWord só tem "hey jarvis". Trocar para "Hey Zeus"
+- **Wake word**: o modelo pronto do openWakeWord só tem "hey jarvis". Trocar para "Hey Brakion"
   exigiria treinar um modelo próprio (horas de áudio sintético + treino). Até lá, a frase de
-  ativação continua "Hey Jarvis" mesmo com o assistente se chamando Zeus.
+  ativação continua "Hey Jarvis" mesmo com o assistente se chamando Brakion.
 - **Sem servidor local**: a interface atual (bandeja/HUD em PySide6) roda no mesmo processo
   que a voz. Um app separado precisa de uma API local (ainda não existe).
 - **Sem histórico de conversas persistente**: a memória curta vive só na RAM; ao fechar,
@@ -74,7 +74,7 @@ lista fechada, contexto de projeto, "programador" com modelo de código).
 ## O que precisa ser preservado
 
 `src/jarvis/**` (o cérebro), `config.yaml`, `.env`, `data/jarvis.db`, `models/`, o atalho
-de inicialização, e o modo `--app` atual (continua funcionando enquanto o Zeus.AI amadurece).
+de inicialização, e o modo `--app` atual (continua funcionando enquanto o Brakion.AI amadurece).
 
 ## Estratégia de integração
 

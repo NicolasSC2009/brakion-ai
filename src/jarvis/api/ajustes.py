@@ -1,4 +1,4 @@
-"""Configurações do Zeus.AI: ajustes do cérebro/voz, preferências do app e sistema.
+"""Configurações do Brakion.AI: ajustes do cérebro/voz, preferências do app e sistema.
 
 - Ajustes do cérebro e da voz ficam no `config.yaml` (o mesmo que a bandeja usa). Só uma
   lista FECHADA de chaves pode ser mudada pelo app, cada uma validada, e a gravação troca
@@ -312,7 +312,7 @@ def criar_rotas_ajustes(
         pasta_logs = RAIZ_PROJETO / estado.cfg.log.pasta
         menu = (
             Path(os.environ.get("APPDATA", ""))
-            / "Microsoft/Windows/Start Menu/Programs/Zeus.AI.lnk"
+            / "Microsoft/Windows/Start Menu/Programs/Brakion.AI.lnk"
         )
         return {
             "versao": VERSAO,

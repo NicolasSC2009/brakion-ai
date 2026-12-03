@@ -1,4 +1,4 @@
-"""Servidor local do Zeus.AI: segurança, conversas, memória e chat por WebSocket.
+"""Servidor local do Brakion.AI: segurança, conversas, memória e chat por WebSocket.
 
 O cérebro é o `Assistente` de verdade, com um LLM roteirizado (ProvedorFalso).
 """
@@ -161,7 +161,7 @@ def test_chat_cria_conversa_responde_e_salva(montar) -> None:
         ("assistente", "Canberra, senhor."),
     ]
     sistema = provedor.chamadas[0][0]["content"]
-    assert "aplicativo Zeus.AI" in sistema and "Criciúma" in sistema  # canal chat + memória
+    assert "aplicativo Brakion.AI" in sistema and "Criciúma" in sistema  # canal chat + memória
 
 
 def test_memoria_da_conversa_sobrevive_ao_reinicio(montar, tmp_path) -> None:

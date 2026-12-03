@@ -1,8 +1,8 @@
-"""Projetos do Zeus.AI: organizam conversas e dão contexto a elas.
+"""Projetos do Brakion.AI: organizam conversas e dão contexto a elas.
 
 Um projeto tem nome, descrição, ícone, cor, uma pasta opcional e NOTAS (decisões,
-combinados, o que o Zeus deve saber). Toda conversa ligada ao projeto recebe esse
-contexto no prompt. Isso é separado da memória de longo prazo (o que o Zeus sabe de
+combinados, o que o Brakion deve saber). Toda conversa ligada ao projeto recebe esse
+contexto no prompt. Isso é separado da memória de longo prazo (o que o Brakion sabe de
 você): o contexto de um projeto só vale nas conversas dele.
 """
 

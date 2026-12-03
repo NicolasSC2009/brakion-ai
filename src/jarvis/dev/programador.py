@@ -159,7 +159,7 @@ class Programador:
         return interpretar(texto, caminho)
 
     async def alterar(self, caminho: str, codigo: str, pedido: str, contexto: str) -> Resposta:
-        """Altera um arquivo existente conforme o pedido (Zeus CODE). Devolve o arquivo inteiro."""
+        """Altera um arquivo existente conforme o pedido (Brakion CODE). Devolve o arquivo inteiro."""
         usuario = (
             f"Altere o arquivo {caminho} assim: {pedido}"
             f"\n\n--- {caminho} ---\n{codigo}\n\nContexto do projeto:\n{contexto}"

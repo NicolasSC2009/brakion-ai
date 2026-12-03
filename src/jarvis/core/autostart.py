@@ -65,7 +65,7 @@ def desativar(pasta: Path | None = None) -> bool:
     return False
 
 
-# ----------------------------------------- Zeus.AI no Menu Iniciar e na Área de Trabalho
+# ----------------------------------------- Brakion.AI no Menu Iniciar e na Área de Trabalho
 
 
 def pasta_menu_iniciar() -> Path:
@@ -80,8 +80,8 @@ def pasta_area_de_trabalho() -> Path:
     return Path(shell.SpecialFolders("Desktop"))
 
 
-def criar_atalho_zeus(pasta: Path | None = None) -> Path:
-    """Atalho "Zeus.AI" (por padrão, no Menu Iniciar) abrindo o app desktop (Electron do projeto).
+def criar_atalho_brakion(pasta: Path | None = None) -> Path:
+    """Atalho "Brakion.AI" (por padrão, no Menu Iniciar) que abre o app desktop (Electron).
 
     Enquanto não existe instalador (fase 10), o app roda direto da pasta `desktop/`:
     o Electron sobe o cérebro sozinho. Desfazer: apagar o atalho.
@@ -93,14 +93,14 @@ def criar_atalho_zeus(pasta: Path | None = None) -> Path:
         raise FileNotFoundError("Electron não instalado: rode `npm install` em desktop/")
     if not (RAIZ_PROJETO / "desktop" / "dist" / "index.html").exists():
         raise FileNotFoundError("Interface não compilada: rode `npm run build` em desktop/")
-    destino = (pasta or pasta_menu_iniciar()) / "Zeus.AI.lnk"
+    destino = (pasta or pasta_menu_iniciar()) / "Brakion.AI.lnk"
     destino.parent.mkdir(parents=True, exist_ok=True)
     shell = comtypes.client.CreateObject("WScript.Shell", dynamic=True)
     atalho = shell.CreateShortcut(str(destino))
     atalho.TargetPath = str(eletron)
     atalho.Arguments = f'"{RAIZ_PROJETO / "desktop"}"'
     atalho.WorkingDirectory = str(RAIZ_PROJETO / "desktop")
-    atalho.Description = "Zeus.AI: sua IA pessoal"
+    atalho.Description = "Brakion.AI: sua IA pessoal"
     icone = RAIZ_PROJETO / "desktop" / "electron" / "icone.ico"
     if icone.exists():
         atalho.IconLocation = str(icone)

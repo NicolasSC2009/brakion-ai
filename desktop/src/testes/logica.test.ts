@@ -45,12 +45,12 @@ describe("ordem das conversas", () => {
 });
 
 describe("estado do cérebro na sidebar", () => {
-  const saude = (pronto: boolean) => ({ assistente: "Zeus", cerebro: { pronto } }) as unknown as Saude;
+  const saude = (pronto: boolean) => ({ assistente: "Brakion", cerebro: { pronto } }) as unknown as Saude;
   it("não mostra verde sem conexão nem sem cérebro", () => {
     expect(situacao("reconectando", saude(true)).cor).toBe("aviso");
     expect(situacao("conectado", null).cor).toBe("aviso");
     expect(situacao("conectado", saude(false))).toEqual({ cor: "perigo", texto: "Sem cérebro disponível" });
-    expect(situacao("conectado", saude(true))).toEqual({ cor: "sucesso", texto: "Zeus pronto" });
+    expect(situacao("conectado", saude(true))).toEqual({ cor: "sucesso", texto: "Brakion pronto" });
   });
 });
 
@@ -112,7 +112,7 @@ describe("comandos para o terminal", () => {
 });
 
 describe("prévia", () => {
-  it("só abre endereços deste PC, e nunca o próprio Zeus", () => {
+  it("só abre endereços deste PC, e nunca o próprio Brakion", () => {
     expect(enderecoLocal("5173", "47615")).toBe("http://localhost:5173/");
     expect(enderecoLocal("localhost:3000/x", "47615")).toBe("http://localhost:3000/x");
     expect(enderecoLocal("https://exemplo.com", "47615")).toBeNull();

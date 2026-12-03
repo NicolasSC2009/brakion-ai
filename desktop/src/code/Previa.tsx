@@ -3,7 +3,7 @@ import { useState } from "react";
 import { BotaoIcone } from "../components/ui";
 import { enderecoLocal } from "./endereco";
 
-/** O site que está rodando no seu PC (npm run dev etc.), dentro do Zeus CODE. */
+/** O site que está rodando no seu PC (npm run dev etc.), dentro do Brakion CODE. */
 export function Previa({ aoFechar }: { aoFechar: () => void }) {
   const [texto, setTexto] = useState(() => localStorage.getItem("spike.code.previa") || "http://localhost:5173");
   const [url, setUrl] = useState<string | null>(() => enderecoLocal(texto));

@@ -1,6 +1,6 @@
-# Como o Zeus.AI usa o Jarvis
+# Como o Brakion.AI usa o Jarvis
 
-O Zeus.AI **não tem cérebro próprio**. Ele é uma interface para o `Assistente` que já existia.
+O Brakion.AI **não tem cérebro próprio**. Ele é uma interface para o `Assistente` que já existia.
 
 ## O que foi acrescentado ao cérebro (e por quê)
 
@@ -9,7 +9,7 @@ O Zeus.AI **não tem cérebro próprio**. Ele é uma interface para o `Assistent
 | `canal="chat"` no `Assistente` | `core/assistant.py` | no app o texto é lido na tela: markdown, código, respostas completas | nenhum (padrão continua `"voz"`) |
 | prompt com formato por canal | `brain/prompt.py` | a regra "sem markdown, 1–2 frases" é da fala | nenhum |
 | limpeza de texto por canal | `core/assistant.py` (`limpar_texto_llm`) | na voz as quebras de linha viram espaço; no chat elas SÃO o markdown | nenhum |
-| `assistente.nome: Zeus` (+ apelido "jarvis") | `config.yaml` | o assistente agora se chama Zeus | a voz também se apresenta como Zeus; "Hey Jarvis" continua ativando |
+| `assistente.nome: Brakion` (+ apelido "jarvis") | `config.yaml` | o assistente agora se chama Brakion | a voz também se apresenta como Brakion; "Hey Jarvis" continua ativando |
 
 Nada mais do cérebro mudou. Skills, memória, fallback de provedores, voz e bandeja seguem iguais.
 
@@ -26,4 +26,4 @@ Nada mais do cérebro mudou. Skills, memória, fallback de provedores, voz e ban
 
 Podem rodar juntos. Os lembretes não duplicam: os dois agendadores marcam o lembrete no banco com
 `UPDATE ... WHERE status = 'pendente'`, e só um consegue. A voz continua na bandeja até a fase de voz
-do Zeus.AI (ver `DECISOES_ARQUITETURA.md`, D3).
+do Brakion.AI (ver `DECISOES_ARQUITETURA.md`, D3).

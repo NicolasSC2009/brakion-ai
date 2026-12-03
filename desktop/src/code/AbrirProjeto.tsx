@@ -5,7 +5,7 @@ import type { ProjetoConhecido } from "../api/tipos";
 import { Logo } from "../components/Logo";
 import { Modal } from "../components/ui";
 
-/** Tela inicial do Zeus CODE: escolher a pasta do projeto. */
+/** Tela inicial do Brakion CODE: escolher a pasta do projeto. */
 export function AbrirProjeto({
   abrindo,
   aoAbrir,
@@ -35,8 +35,8 @@ export function AbrirProjeto({
           <Logo tamanho={30} />
           <Code2 size={22} />
         </div>
-        <h1>Zeus CODE</h1>
-        <p>Abra a pasta de um projeto para editar, conversar com o Zeus sobre o código e usar o terminal.</p>
+        <h1>Brakion CODE</h1>
+        <p>Abra a pasta de um projeto para editar, conversar com o Brakion sobre o código e usar o terminal.</p>
         {window.spike ? (
           <div className="abrir-botoes">
             <button type="button" className="botao primario grande" onClick={escolher} disabled={abrindo}>

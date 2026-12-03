@@ -31,7 +31,7 @@ export function ConfirmarAcao({
         <div>
           <p className="confirmar-pergunta">{pedido.pergunta}</p>
           <p className="confirmar-nota">
-            O Zeus pediu para fazer isto no seu computador. Se você não confirmar em 1 minuto, nada é feito.
+            O Brakion pediu para fazer isto no seu computador. Se você não confirmar em 1 minuto, nada é feito.
           </p>
         </div>
       </div>

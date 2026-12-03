@@ -1,4 +1,4 @@
-"""Servidor local do Zeus.AI (FastAPI): `python -m jarvis --servidor`.
+"""Servidor local do Brakion.AI (FastAPI): `python -m jarvis --servidor`.
 
 Segurança (ver docs/SEGURANCA.md):
 - escuta só em 127.0.0.1, numa porta livre escolhida na hora;
@@ -150,7 +150,7 @@ def _token_ok(estado: Estado, recebido: str | None) -> bool:
 
 
 def criar_app(estado: Estado, pasta_interface: Path | None = PASTA_INTERFACE) -> FastAPI:
-    app = FastAPI(title="Zeus.AI", version=VERSAO, docs_url=None, redoc_url=None)
+    app = FastAPI(title="Brakion.AI", version=VERSAO, docs_url=None, redoc_url=None)
     app.state.spike = estado
 
     @app.middleware("http")
@@ -299,7 +299,9 @@ def criar_app(estado: Estado, pasta_interface: Path | None = PASTA_INTERFACE) ->
                 try:
                     area = estado.workspaces.obter(str(pedido.get("workspace", "")))
                 except HTTPException:
-                    await emitir({"tipo": "erro", "detalhe": "Abra um projeto no Zeus CODE antes."})
+                    await emitir(
+                        {"tipo": "erro", "detalhe": "Abra um projeto no Brakion CODE antes."}
+                    )
                     return
             if conversa is None:
                 projeto_id = pedido.get("projeto_id") if canal == "chat" else None
@@ -399,7 +401,7 @@ def criar_app(estado: Estado, pasta_interface: Path | None = PASTA_INTERFACE) ->
             if geracao is not None and not geracao.done():
                 geracao.cancel()
 
-    # ------------------------------------------------------------ Zeus CODE
+    # ------------------------------------------------------------ Brakion CODE
 
     app.include_router(criar_rotas(estado, protegido))
     app.include_router(criar_rotas_projetos(estado, protegido))
@@ -486,7 +488,7 @@ def executar_servidor(cfg: Config, porta: int = 0) -> int:
 
     async def avisar_lembrete(lembrete, atrasado: bool) -> None:
         frase = frase_do_lembrete(lembrete, atrasado, cfg.assistente.tratamento)
-        await asyncio.to_thread(winapi.notificar, "Zeus.AI", frase)
+        await asyncio.to_thread(winapi.notificar, "Brakion.AI", frase)
 
     servicos.agendador.ao_disparar = avisar_lembrete
     app = criar_app(estado)
@@ -510,7 +512,7 @@ def executar_servidor(cfg: Config, porta: int = 0) -> int:
         if servidor.started:
             # Uma linha JSON na saída: é assim que o app desktop descobre porta e token.
             print(json.dumps({"spike": "pronto", "porta": porta_real, "token": token}), flush=True)
-            log.info("Servidor do Zeus.AI em 127.0.0.1:%d", porta_real)
+            log.info("Servidor do Brakion.AI em 127.0.0.1:%d", porta_real)
         try:
             await servir
         finally:

@@ -164,7 +164,7 @@ def _agente_padrao() -> list[ModeloCodigoCfg]:
 
 
 class ProgramacaoCfg(BaseModel):
-    # Agente do Zeus CODE: modelos em ordem, e quantas rodadas de ferramentas por pedido.
+    # Agente do Brakion CODE: modelos em ordem, e quantas rodadas de ferramentas por pedido.
     agente: list[ModeloCodigoCfg] = Field(default_factory=_agente_padrao)
     max_rodadas_agente: int = Field(default=60, ge=4, le=200)
     # Teto do histórico de ferramentas mandado a cada rodada (o mais antigo é resumido).

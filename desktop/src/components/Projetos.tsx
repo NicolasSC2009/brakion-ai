@@ -121,7 +121,7 @@ function Lista({ aoAbrir, aoMudou, avisar }: Props) {
           <p className="vazio-tela">
             {arquivados
               ? "Nenhum projeto arquivado."
-              : "Nenhum projeto ainda. Um projeto junta conversas e notas, e o Zeus usa esse contexto nelas."}
+              : "Nenhum projeto ainda. Um projeto junta conversas e notas, e o Brakion usa esse contexto nelas."}
           </p>
         ) : (
           <div className="projetos-grade">
@@ -210,7 +210,7 @@ function Detalhe({ id, aoAbrir, aoConversa, aoNovaConversa, aoCode, aoMudou, avi
           {caminho && (
             <>
               <button type="button" className="botao" onClick={() => aoCode(caminho)}>
-                <Code2 size={15} /> Abrir no Zeus CODE
+                <Code2 size={15} /> Abrir no Brakion CODE
               </button>
               <button type="button" className="botao" onClick={() => void tentar(() => api.abrirPastaProjeto(id))}>
                 <FolderOpen size={15} /> Abrir pasta
@@ -242,14 +242,14 @@ function Detalhe({ id, aoAbrir, aoConversa, aoNovaConversa, aoCode, aoMudou, avi
 
         <section>
           <h2>Notas</h2>
-          <p className="secao-nota">O Zeus lê estas notas nas conversas deste projeto. São separadas da memória.</p>
+          <p className="secao-nota">O Brakion lê estas notas nas conversas deste projeto. São separadas da memória.</p>
           <textarea
             className="campo selecionavel"
             rows={7}
             maxLength={8000}
             value={notas}
             aria-label="Notas do projeto"
-            placeholder="Decisões, combinados, o que o Zeus precisa saber…"
+            placeholder="Decisões, combinados, o que o Brakion precisa saber…"
             onChange={(e) => setNotas(e.target.value)}
             onKeyDown={(e) => {
               if (e.ctrlKey && e.key.toLowerCase() === "s") {

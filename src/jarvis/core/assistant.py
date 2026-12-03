@@ -55,7 +55,7 @@ class Assistente:
     ) -> None:
         """`servicos`: banco, agendador, apps e controle, repassados às skills.
 
-        `canal`: "voz" (respostas curtas, sem markdown) ou "chat" (app Zeus.AI).
+        `canal`: "voz" (respostas curtas, sem markdown) ou "chat" (app Brakion.AI).
         """
         self.cfg = cfg
         self.canal = canal
@@ -254,7 +254,7 @@ _MENSAGENS_GRUDADAS = re.compile(r"(?<=[.!?…])(?=[A-ZÁÉÍÓÚÂÊÔÃÕÇ])"
 def limpar_texto_llm(texto: str, canal: str = "voz") -> str:
     """Limpa artefatos do LLM antes de falar.
 
-    No canal "chat" (app Zeus.AI) as quebras de linha são o markdown (listas,
+    No canal "chat" (app Brakion.AI) as quebras de linha são o markdown (listas,
     blocos de código): ali só tira espaços nas pontas e linhas em branco demais.
 
     - linhas sem nenhuma letra ("…", "...") e reticências repetidas;

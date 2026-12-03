@@ -123,7 +123,7 @@ class ControleVoz:
                 self.situacao = "erro"
                 self.erro = (
                     "A voz não terminou de desligar e o microfone pode estar aberto. "
-                    "Feche este aviso para tentar de novo, ou feche o Zeus.AI."
+                    "Feche este aviso para tentar de novo, ou feche o Brakion.AI."
                 )
             return
         if self.ativacao != "ativo":

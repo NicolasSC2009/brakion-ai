@@ -231,7 +231,7 @@ function SecaoVoz({ controleVoz, avisar }: Props) {
         />
       </Linha>
       <p className="ajuste-nota">
-        Chame dizendo "{voz?.frase ?? "Hey Jarvis"}": não existe modelo pronto para "Hey Zeus". Essa chamada é reconhecida
+        Chame dizendo "{voz?.frase ?? "Hey Jarvis"}": não existe modelo pronto para "Hey Brakion". Essa chamada é reconhecida
         no seu PC. Com o reconhecimento "groq", a frase que vem depois é enviada ao Groq; com "local", o áudio não sai do
         PC.
       </p>
@@ -363,7 +363,7 @@ function SecaoSistema({ saude, avisar }: Props) {
     <>
       <Linha
         rotulo="Ligar a voz junto com o Windows"
-        ajuda="Desligado: nada do Zeus abre sozinho. Ligado: o assistente de voz da bandeja abre ao ligar o PC."
+        ajuda="Desligado: nada do Brakion abre sozinho. Ligado: o assistente de voz da bandeja abre ao ligar o PC."
       >
         <Chave
           rotulo="Ligar a voz junto com o Windows"

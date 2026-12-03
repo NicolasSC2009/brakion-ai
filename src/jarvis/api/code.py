@@ -1,4 +1,4 @@
-"""Zeus CODE no servidor: workspaces, arquivos, propostas, git e terminal.
+"""Brakion CODE no servidor: workspaces, arquivos, propostas, git e terminal.
 
 O agente (ferramentas, instruções e laço) está em `agente.py`.
 

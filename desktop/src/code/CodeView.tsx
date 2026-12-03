@@ -92,7 +92,7 @@ export function CodeView({
   const [previa, setPrevia] = useState(false);
   const [abrindoRapido, setAbrindoRapido] = useState(false);
   const [paraChat, setParaChat] = useState<{ texto: string } | null>(null);
-  // "Abrir no Zeus CODE" vindo de um projeto.
+  // "Abrir no Brakion CODE" vindo de um projeto.
   useEffect(() => {
     if (pedido && pedido.caminho !== codigo.workspace?.raiz) codigo.abrirProjeto(pedido.caminho);
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -1,4 +1,4 @@
-// Processo principal do Zeus.AI (Electron).
+// Processo principal do Brakion.AI (Electron).
 // Sobe o cérebro (python -m jarvis --servidor), espera ele anunciar porta e token, e
 // abre a interface servida por ele. Ao fechar, encerra o servidor (sem processos órfãos).
 const { app, BrowserWindow, dialog, ipcMain, shell } = require("electron");
@@ -17,7 +17,7 @@ const PORTA = 47615;
 const TOKEN = randomBytes(32).toString("base64url");
 const MAX_REINICIOS = 2; // por minuto
 
-app.setName("Zeus.AI");
+app.setName("Brakion.AI");
 // A pasta continua a mesma de antes da troca de nome: nada do que estava guardado se perde.
 app.setPath("userData", path.join(app.getPath("appData"), "Spike.AI"));
 
@@ -75,7 +75,7 @@ function paginaDeEstado(titulo, detalhe, comBotao) {
   button{-webkit-app-region:no-drag;margin-top:20px;height:36px;padding:0 18px;border:0;border-radius:10px;background:#6366F1;color:#fff;font-size:14px;cursor:pointer}
   code{color:#F87171;font-size:12px}
 </style></head><body><div class="c">
-<svg width="44" height="44" viewBox="0 0 32 32"><defs><linearGradient id="g" x1="6" y1="29" x2="27" y2="4" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#6366F1"/><stop offset="1" stop-color="#38BDF8"/></linearGradient></defs><path d="M6.5 4.5H26V8.2L19.4 13.9H24L12.9 23.4H25.8L23.6 27.7H6V24.1L12.6 18H8.2L19 8.8H6.5Z" fill="url(#g)" stroke="url(#g)" stroke-width="1.4" stroke-linejoin="round"/></svg>
+<svg width="44" height="44" viewBox="0 0 32 32"><defs><linearGradient id="g" x1="6" y1="29" x2="27" y2="4" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#6366F1"/><stop offset="1" stop-color="#38BDF8"/></linearGradient></defs><path d="M7 4H18.2C22.4 4 25 6.4 25 9.9C25 12.3 23.8 14.1 21.8 15C24.6 15.8 26.2 18 26.2 21C26.2 25.2 23.2 28 18.6 28H7ZM12.2 8.4V13.6H17.6C19.2 13.6 20.1 12.6 20.1 11S19.2 8.4 17.6 8.4ZM12.2 17.8V23.6H18.2C20 23.6 21.1 22.5 21.1 20.7S20 17.8 18.2 17.8ZM6.9 20.6L13.2 14.6V16.6L6.9 22.6Z" fill="url(#g)" fill-rule="evenodd"/></svg>
 <h1>${titulo}</h1>
 ${comBotao ? `<p>${detalhe}</p><button onclick="window.spike.tentarDeNovo()">Tentar de novo</button>` : `<div class="pontos"><i></i><i></i><i></i></div><p style="margin-top:14px">${detalhe}</p>`}
 </div></body></html>`;
@@ -98,7 +98,7 @@ function criarJanela() {
     frame: false,
     show: false,
     backgroundColor: "#0B0F17",
-    title: "Zeus.AI",
+    title: "Brakion.AI",
     ...(fs.existsSync(path.join(__dirname, "icone.png")) ? { icon: path.join(__dirname, "icone.png") } : {}),
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
@@ -133,12 +133,12 @@ function criarJanela() {
     if (!servidor || !url.startsWith(`http://127.0.0.1:${servidor.porta}/`)) evento.preventDefault();
   });
 
-  // Arquivo não salvo no Zeus CODE: pergunta antes de fechar.
+  // Arquivo não salvo no Brakion CODE: pergunta antes de fechar.
   janela.webContents.on("will-prevent-unload", (evento) => {
     const escolha = dialog.showMessageBoxSync(janela, {
       type: "warning",
-      title: "Zeus.AI",
-      message: "Há arquivos não salvos no Zeus CODE.",
+      title: "Brakion.AI",
+      message: "Há arquivos não salvos no Brakion CODE.",
       detail: "Se sair agora, essas edições se perdem.",
       buttons: ["Voltar", "Sair sem salvar"],
       defaultId: 0,
@@ -185,7 +185,7 @@ function criarJanela() {
       }, Number(process.env.SPIKE_CAPTURA_ESPERA_MS || 2500));
     });
   }
-  janela.loadURL(paginaDeEstado("Zeus.AI", "Ligando o cérebro…", false));
+  janela.loadURL(paginaDeEstado("Brakion.AI", "Ligando o cérebro…", false));
 }
 
 // ------------------------------------------------------------------ servidor (cérebro)
@@ -243,7 +243,7 @@ function iniciarServidor() {
           religar();
         } else if (!saindo && janela) {
           janela.loadURL(
-            paginaDeEstado("O cérebro parou", escapar(`O servidor do Zeus fechou (código ${codigo}).\n${ultimoLinhas()}`), true),
+            paginaDeEstado("O cérebro parou", escapar(`O servidor do Brakion fechou (código ${codigo}).\n${ultimoLinhas()}`), true),
           );
         }
       }
@@ -278,7 +278,7 @@ async function religar() {
 }
 
 async function ligar() {
-  if (janela) janela.loadURL(paginaDeEstado("Zeus.AI", "Ligando o cérebro…", false));
+  if (janela) janela.loadURL(paginaDeEstado("Brakion.AI", "Ligando o cérebro…", false));
   try {
     servidor = await iniciarServidor();
     if (janela) await janela.loadURL(`http://127.0.0.1:${servidor.porta}/`);
@@ -311,7 +311,7 @@ ipcMain.handle("spike:escolherPasta", async (evento) => {
   // Só a nossa interface pode abrir o seletor; quem escolhe a pasta é você.
   if (!daNossaPagina(evento) || !janela) return null;
   const resultado = await dialog.showOpenDialog(janela, {
-    title: "Abrir projeto no Zeus CODE",
+    title: "Abrir projeto no Brakion CODE",
     properties: ["openDirectory"],
   });
   return resultado.canceled ? null : resultado.filePaths[0];

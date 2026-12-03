@@ -52,7 +52,7 @@ export function StatusCerebro({
         {!compacto && <span>{texto}</span>}
       </button>
       {aberto && (
-        <div className="status-painel" role="dialog" aria-label="Estado do Zeus.AI">
+        <div className="status-painel" role="dialog" aria-label="Estado do Brakion.AI">
           <h4>Estado do sistema</h4>
           <Linha rotulo="Servidor local" ok={conexao === "conectado"} valor={conexao === "conectado" ? "conectado" : conexao} />
           {saude ? (

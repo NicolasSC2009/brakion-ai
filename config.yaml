@@ -1,11 +1,11 @@
 # Configurações do Jarvis (nada sensível aqui: chaves ficam no .env).
 
 assistente:
-  # Zeus.AI: o assistente se chama Zeus. "Jarvis" e "Spike" continuam aceitos, e a
+  # Brakion.AI: o assistente se chama Brakion. "Jarvis", "Spike" e "Zeus" continuam aceitos, e a
   # frase de ativação segue "Hey Jarvis" (o modelo de wake word pronto só tem essa frase).
-  nome: Zeus
+  nome: Brakion
   tratamento: senhor
-  apelidos: [jarvis, spike]
+  apelidos: [jarvis, spike, zeus, bracion, braquion]
 
 llm:
   # Ordem de tentativa. Provedores sem chave no .env são pulados.
@@ -98,7 +98,7 @@ programacao:
     - {provedor: groq, modelo: qwen/qwen3.8-27b}
     - {provedor: groq, modelo: openai/gpt-oss-120b, esforco_raciocinio: medium}
     - {provedor: gemini, modelo: gemini-3.8-flash, esforco_raciocinio: low}
-  # Agente do Zeus CODE (tarefas longas): precisa aceitar muito contexto. O código do projeto
+  # Agente do Brakion CODE (tarefas longas): precisa aceitar muito contexto. O código do projeto
   # aberto vai para estes provedores; arquivos de senhas (.env, chaves) nunca vão.
   agente:
     - {provedor: gemini, modelo: gemini-4-hydrogen}

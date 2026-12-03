@@ -1,8 +1,8 @@
 {
-  "name": "zeus-ai",
-  "productName": "Zeus.AI",
+  "name": "brakion-ai",
+  "productName": "Brakion.AI",
   "version": "0.1.0",
-  "description": "Zeus.AI: a interface desktop da IA pessoal (o cérebro é o Jarvis em Python).",
+  "description": "Brakion.AI: a interface desktop da IA pessoal (o cérebro é o Jarvis em Python).",
   "private": true,
   "type": "module",
   "main": "electron/main.cjs",

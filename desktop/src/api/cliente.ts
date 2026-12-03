@@ -115,7 +115,7 @@ export const api = {
   abrirPasta: (alvo: "dados" | "logs" | "backups") => pedir<void>("/api/sistema/abrir", corpo({ alvo }, "POST")),
 };
 
-// ---------------------------------------------------------------- Zeus CODE
+// ---------------------------------------------------------------- Brakion CODE
 
 
 const ws = (id: string) => `/api/code/${encodeURIComponent(id)}`;

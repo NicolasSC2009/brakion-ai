@@ -1,4 +1,4 @@
-# Contratos da API local (Zeus.AI ⇄ cérebro)
+# Contratos da API local (Brakion.AI ⇄ cérebro)
 
 Servidor: `python -m jarvis --servidor [--porta N]`, só em `127.0.0.1`. Ao ficar pronto, imprime
 **uma linha JSON** na saída padrão, que o Electron lê:
@@ -66,7 +66,7 @@ Servidor → app, na ordem em que acontecem:
 para descartar rascunhos que o gpt-oss escreve antes de chamar ferramentas; custa 0,1–0,3 s no
 Groq). O app mostra o estado real (pensando, ferramentas) e não simula digitação.
 
-## Zeus CODE
+## Brakion CODE
 
 Todas exigem o mesmo token. `{ws}` é o id curto do projeto aberto (devolvido ao abrir).
 Caminhos são sempre **relativos ao projeto**; `..`, absolutos e links que saem da pasta dão 400.
@@ -106,7 +106,7 @@ o servidor manda `{"tipo":"saida","dados"}` e, ao fechar, `{"tipo":"saiu","codig
 
 `mensagem.ferramentas` (esquema v4) guarda as ferramentas usadas em cada resposta.
 
-## Zeus CODE: rascunho, lote, git (dez/2026)
+## Brakion CODE: rascunho, lote, git (dez/2026)
 
 | Rota (`/api/code/...`) | O que faz |
 |---|---|

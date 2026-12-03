@@ -17,7 +17,7 @@ Estados: **FUNCIONAL** (existe e foi verificado ao vivo), **INCOMPLETO**, **COM 
 | Atalhos locais sem LLM (+ sequências) | FUNCIONAL | |
 | Memória de fatos (lembrar/esquecer/listar) | FUNCIONAL | `data/jarvis.db`, tabela `fatos` |
 | Memória curta da conversa | INCOMPLETO | só na RAM; some ao fechar |
-| Histórico de conversas | NÃO IMPLEMENTADO | será do Zeus.AI |
+| Histórico de conversas | NÃO IMPLEMENTADO | será do Brakion.AI |
 | Confirmação de ações sensíveis | FUNCIONAL | voz (com dica de "sim") e terminal |
 
 ## Voz
@@ -55,7 +55,7 @@ Estados: **FUNCIONAL** (existe e foi verificado ao vivo), **INCOMPLETO**, **COM 
 | Git (status, histórico, diff, pull, commit) | FUNCIONAL | nunca push; segredos nunca commitados |
 | Tarefas do projeto (testes, lint, servidor) | FUNCIONAL | lista fechada; servidores em terminal visível |
 | Escrever/revisar/corrigir código (modelo de código) | FUNCIONAL / SERVIÇO EXTERNO | Qwen 3.8 no Groq; nunca executa |
-| Editor, terminal integrado, diff com aceitar/rejeitar | NÃO IMPLEMENTADO | será o Zeus CODE |
+| Editor, terminal integrado, diff com aceitar/rejeitar | NÃO IMPLEMENTADO | será o Brakion CODE |
 
 ## Interface
 
@@ -63,5 +63,5 @@ Estados: **FUNCIONAL** (existe e foi verificado ao vivo), **INCOMPLETO**, **COM 
 |---|---|---|
 | Bandeja + HUD (PySide6) | FUNCIONAL | modo `--app` |
 | Modo texto no terminal | FUNCIONAL | |
-| API local para outro app | NÃO IMPLEMENTADO | primeiro passo do Zeus.AI |
-| App desktop Zeus.AI | NÃO IMPLEMENTADO | |
+| API local para outro app | NÃO IMPLEMENTADO | primeiro passo do Brakion.AI |
+| App desktop Brakion.AI | NÃO IMPLEMENTADO | |

@@ -1,4 +1,4 @@
-# Progresso do Zeus.AI
+# Progresso do Brakion.AI
 
 Atualizado a cada etapa realmente concluída (testada), não quando o código é escrito.
 Última atualização: 02/12/2026.
@@ -10,7 +10,7 @@ Atualizado a cada etapa realmente concluída (testada), não quando o código é
 | 3. Fundação do app | Concluída | Electron + React; design system; sidebar; home; barra de título própria |
 | 4. Integração (chat, memória, estado) | Concluída | chat com o cérebro real; ferramentas e confirmação na tela; memória real |
 | 4b. Voz no app | Concluída | ligar, descansar, acordar e desligar testados ao vivo com o microfone real; nasce desligada. Falta o usuário falar com ela pelo app |
-| 5. Zeus CODE | Concluída | explorador, Monaco, terminal, procurar no projeto, git (diff e commit), prévia de sites locais; agente de tarefas longas com plano, rascunho do projeto inteiro, aceite em lote e desfazer |
+| 5. Brakion CODE | Concluída | explorador, Monaco, terminal, procurar no projeto, git (diff e commit), prévia de sites locais; agente de tarefas longas com plano, rascunho do projeto inteiro, aceite em lote e desfazer |
 | 6. Projetos, artefatos, configurações, paleta | Parcial | projetos, configurações e paleta prontos; artefatos pendentes |
 | 7. Inicialização e encerramento | Concluída | porta fixa 47615, religa o cérebro sozinho sem recarregar a tela (até 2 vezes por minuto; religar testado ao vivo, com edição aberta ainda não) |
 | 8. Refinamento | Pendente | |
@@ -30,7 +30,7 @@ Atualizado a cada etapa realmente concluída (testada), não quando o código é
 | A07 | Voz | CONCLUÍDO | controles testados ao vivo; só diz "desligada" quando a sessão terminou mesmo |
 | A08 | Memória | CONCLUÍDO | fatos reais do `jarvis.db`: ver, acrescentar, esquecer |
 | A09 | Projetos | CONCLUÍDO | criar, editar, notas, conversas do projeto, abrir no CODE/pasta, arquivar, excluir (criar e excluir testados ao vivo) |
-| A10 | Zeus CODE | CONCLUÍDO | testado no app com um projeto de demonstração |
+| A10 | Brakion CODE | CONCLUÍDO | testado no app com um projeto de demonstração |
 | A11 | Editor | CONCLUÍDO | Monaco local (sem CDN), abas, Ctrl+S, "não salvo", conflito com o disco |
 | A12 | Arquivos | CONCLUÍDO | criar, renomear, excluir (Lixeira), confinados ao projeto |
 | A13 | Diff | CONCLUÍDO | proposta real do programador → diff → Aceitar gravou com backup (testado) |
@@ -44,8 +44,8 @@ Atualizado a cada etapa realmente concluída (testada), não quando o código é
 
 ## Como continuar
 
-1. Abrir: Menu Iniciar → **Zeus.AI** (ou `npx electron .` em `desktop/`). Para recriar o atalho:
-   `uv run python -m jarvis --atalho-zeus`.
+1. Abrir: Menu Iniciar → **Brakion.AI** (ou `npx electron .` em `desktop/`). Para recriar o atalho:
+   `uv run python -m jarvis --atalho-brakion`.
 2. Desenvolver a interface: `uv run python -m jarvis --servidor --porta 8765`, depois em `desktop/`
    `SPIKE_PORTA=8765 SPIKE_TOKEN=<token da linha do servidor> npm run dev` → `http://127.0.0.1:5173`.
 3. Depois de mudar a interface: `npm run build` em `desktop/` (o app usa `desktop/dist`).
@@ -63,7 +63,7 @@ Atualizado a cada etapa realmente concluída (testada), não quando o código é
 
 ## Pendências conhecidas
 
-- Zeus CODE: modo "Autorizado" (aplicar sem revisão) não existe, de propósito; IntelliSense só
+- Brakion CODE: modo "Autorizado" (aplicar sem revisão) não existe, de propósito; IntelliSense só
   para JS/TS/JSON/CSS/HTML (o que o Monaco traz embutido).
 
 - "Spike" continua em nomes internos (`spike.db`, `window.spike`, `%APPDATA%\Spike.AI`) para não perder dados na troca de nome.

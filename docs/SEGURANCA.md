@@ -1,4 +1,4 @@
-# Segurança do Zeus.AI
+# Segurança do Brakion.AI
 
 ## Comunicação app ⇄ cérebro
 
@@ -36,7 +36,7 @@
 O mesmo de antes (README, seção Privacidade): o texto das conversas vai para o provedor de LLM em
 uso (Groq/Gemini; com o Ollama, nada sai). O app não acrescenta nenhum serviço externo.
 
-## Zeus CODE
+## Brakion CODE
 
 | Proteção | Como |
 |---|---|
@@ -57,7 +57,7 @@ uso (Groq/Gemini; com o Ollama, nada sai). O app não acrescenta nenhum serviço
   terminal do CODE e os programas abertos não a herdam.
 - A porta é fixa (47615), só em 127.0.0.1; sem o token, nenhuma rota responde dados.
 
-## Agente do Zeus CODE
+## Agente do Brakion CODE
 
 - Só propõe: nada vai ao projeto sem "Aceitar". Cada aceite guarda backup e dá para desfazer.
 - Recusa arquivos de segredo, `.git`, `node_modules`, caminhos fora do projeto e scripts que o Windows executa

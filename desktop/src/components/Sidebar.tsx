@@ -91,7 +91,7 @@ export function Sidebar(props: Props) {
         <BotaoIcone dica="Procurar (Ctrl+K)" lado="direita" onClick={props.aoProcurar}>
           <Search size={18} />
         </BotaoIcone>
-        <BotaoIcone dica="Zeus CODE (Ctrl+Shift+C)" lado="direita" onClick={props.aoCode}>
+        <BotaoIcone dica="Brakion CODE (Ctrl+Shift+C)" lado="direita" onClick={props.aoCode}>
           <Code2 size={18} />
         </BotaoIcone>
         <BotaoIcone dica="Projetos" lado="direita" onClick={props.aoProjetos}>
@@ -133,7 +133,7 @@ export function Sidebar(props: Props) {
       <div className="sidebar-topo">
         <div className="marca">
           <Logo tamanho={22} />
-          <span>Zeus.AI</span>
+          <span>Brakion.AI</span>
         </div>
         <BotaoIcone dica="Recolher barra lateral" onClick={props.aoAlternar}>
           <PanelLeftClose size={18} />
@@ -152,7 +152,7 @@ export function Sidebar(props: Props) {
           className={`item-nav ${tela === "code" ? "ativo" : ""}`}
           onClick={props.aoCode}
         >
-          <Code2 size={17} /> Zeus CODE <kbd>Ctrl ⇧ C</kbd>
+          <Code2 size={17} /> Brakion CODE <kbd>Ctrl ⇧ C</kbd>
         </button>
         <button
           type="button"
@@ -305,7 +305,7 @@ export function Sidebar(props: Props) {
         >
           <p>
             "{excluir.titulo}" e todas as mensagens dela serão apagadas de vez. A memória de longo prazo
-            (o que o Zeus sabe sobre você) não é afetada.
+            (o que o Brakion sabe sobre você) não é afetada.
           </p>
         </Modal>
       )}

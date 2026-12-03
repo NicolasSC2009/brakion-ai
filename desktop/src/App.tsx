@@ -67,7 +67,7 @@ export function App() {
   const comandos: Comando[] = [
     { nome: "Nova conversa", atalho: "Ctrl+N", acao: () => novaConversa() },
     { nome: "Procurar conversas e memória", atalho: "Ctrl+K", acao: () => setBuscando(true) },
-    { nome: "Abrir Zeus CODE", atalho: "Ctrl+Shift+C", acao: () => abrirCode() },
+    { nome: "Abrir Brakion CODE", atalho: "Ctrl+Shift+C", acao: () => abrirCode() },
     { nome: "Abrir projetos", acao: () => abrirProjetos() },
     { nome: "Abrir memória", acao: () => setTela("memoria") },
     controleVoz.ocupada
@@ -109,10 +109,10 @@ export function App() {
   });
 
   const desconectado = spike.estadoConexao !== "conectado";
-  const nomeDaTela = { chat: "", code: "Zeus CODE", memoria: "Memória", projetos: "Projetos", ajustes: "Configurações" }[tela];
+  const nomeDaTela = { chat: "", code: "Brakion CODE", memoria: "Memória", projetos: "Projetos", ajustes: "Configurações" }[tela];
   const tituloBarra =
     nomeDaTela || (spike.conversaAtiva?.titulo ?? (spike.projetoNovo ? `Nova conversa em ${spike.projetoNovo.nome}` : ""));
-  const titulo = tituloBarra ? `${tituloBarra} · Zeus.AI` : "Zeus.AI";
+  const titulo = tituloBarra ? `${tituloBarra} · Brakion.AI` : "Brakion.AI";
 
   useEffect(() => {
     document.title = titulo;

@@ -1,4 +1,4 @@
-"""Servidor local do Zeus.AI: expõe o cérebro existente para o app desktop.
+"""Servidor local do Brakion.AI: expõe o cérebro existente para o app desktop.
 
 Nada do cérebro é reescrito aqui. Este pacote é um adaptador: cria o mesmo
 `Assistente` que o terminal e a voz usam e o oferece por HTTP + WebSocket em

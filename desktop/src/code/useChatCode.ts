@@ -1,4 +1,4 @@
-// Chat do Zeus CODE: mesma inteligência, conversa ligada ao projeto aberto.
+// Chat do Brakion CODE: mesma inteligência, conversa ligada ao projeto aberto.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ConexaoChat } from "../api/chat";
 import { api, apiCode } from "../api/cliente";

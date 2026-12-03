@@ -136,7 +136,7 @@ export type EventoChat =
 
 export type EstadoConexao = "conectando" | "conectado" | "reconectando" | "desconectado";
 
-// ---------------------------------------------------------------- Zeus CODE
+// ---------------------------------------------------------------- Brakion CODE
 
 export interface Workspace {
   id: string;

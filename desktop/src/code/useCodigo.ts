@@ -1,4 +1,4 @@
-// Estado do Zeus CODE: projeto aberto, árvore, abas, propostas e anexos do chat.
+// Estado do Brakion CODE: projeto aberto, árvore, abas, propostas e anexos do chat.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiCode, ErroApi } from "../api/cliente";
 import type { EstadoConexao, EstadoGit, ItemArvore, ModoCode, Proposta, Rascunho, TipoMudanca, Workspace } from "../api/tipos";
@@ -118,7 +118,7 @@ export function useCodigo(avisar: Avisar, conexao: EstadoConexao, modoPadrao: Mo
     [carregarPasta, falhou],
   );
 
-  // Reabre o último projeto ao entrar no Zeus CODE.
+  // Reabre o último projeto ao entrar no Brakion CODE.
   useEffect(() => {
     const ultimo = localStorage.getItem(CHAVE_ULTIMO);
     if (ultimo && !workspace) void abrirProjeto(ultimo);

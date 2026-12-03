@@ -10,24 +10,24 @@ o projeto não usa marcas, falas, vozes ou sons de nenhum personagem ou franquia
 > dia a dia (apps, sites, volume e mídia, clima, lembretes, memória, ditado, tela e sistema),
 > mini-jogos por voz e um agente que joga sozinho o Dino do Chrome.
 
-## Zeus.AI: o app desktop (em construção)
+## Brakion.AI: o app desktop (em construção)
 
-O assistente agora se chama **Zeus** e ganhou um app próprio, o **Zeus.AI** (pasta `desktop/`,
+O assistente agora se chama **Brakion** e ganhou um app próprio, o **Brakion.AI** (pasta `desktop/`,
 Electron + React). O cérebro continua sendo este projeto: o app conversa com ele por um servidor
 local (`python -m jarvis --servidor`, só em 127.0.0.1, com token). A frase de ativação da voz
-continua "Hey Jarvis" (não existe modelo pronto de "Hey Zeus").
+continua "Hey Jarvis" (não existe modelo pronto de "Hey Brakion").
 
-- **Abrir:** Área de Trabalho ou Menu Iniciar → Zeus.AI (o app liga o cérebro sozinho e o desliga ao fechar).
-  Recriar os atalhos: `uv run python -m jarvis --atalho-zeus`.
+- **Abrir:** Área de Trabalho ou Menu Iniciar → Brakion.AI (o app liga o cérebro sozinho e o desliga ao fechar).
+  Recriar os atalhos: `uv run python -m jarvis --atalho-brakion`.
 - **Já funciona:** conversas com histórico salvo (`data/spike.db`), respostas com markdown e
   código, ferramentas do computador visíveis na conversa, confirmação de ações sensíveis na tela,
   memória (ver, acrescentar, esquecer), procura (`Ctrl+K`), nova conversa (`Ctrl+N`).
-- **Zeus CODE** (`Ctrl+Shift+C`): crie ou abra um projeto e peça sistemas inteiros. O agente planeja, escreve os
+- **Brakion CODE** (`Ctrl+Shift+C`): crie ou abra um projeto e peça sistemas inteiros. O agente planeja, escreve os
   arquivos num rascunho que você revisa (ou aceita tudo, com desfazer), confere a sintaxe e sugere os comandos, que
   você cola e roda no terminal. Tem procurar (`Ctrl+Shift+F`), abrir arquivo (`Ctrl+P`), git e prévia do site. Um
-  arquivo `ZEUS.md` na raiz do projeto guarda as convenções dele. O código vai ao Gemini e ao Groq (grátis).
+  arquivo `BRAKION.md` na raiz do projeto guarda as convenções dele. O código vai ao Gemini e ao Groq (grátis).
   Também tem explorador, editor (Monaco) com abas,
-  terminal de verdade e um chat que conhece o projeto. Quando você pede uma mudança, o Zeus prepara
+  terminal de verdade e um chat que conhece o projeto. Quando você pede uma mudança, o Brakion prepara
   uma **proposta**: você vê o diff e aceita ou rejeita; nada é gravado antes (e o arquivo anterior
   fica guardado em `data/backups/`). Modo Consulta: ele só analisa.
 - **Voz:** começa sempre desligada. Ligue em "Ligar", no rodapé da barra lateral; desligada, o microfone fica

@@ -1,7 +1,7 @@
 # Mapa da arquitetura
 
 ```
-┌──────────────────────── Zeus.AI (Electron) ────────────────────────┐
+┌──────────────────────── Brakion.AI (Electron) ────────────────────────┐
 │  main (Node)                         renderer (React, sem Node)       │
 │  - inicia o backend Python           - Sidebar, Home, Chat, Memória   │
 │  - lê porta + token                  - fala SÓ com o servidor local   │

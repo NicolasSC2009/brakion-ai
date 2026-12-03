@@ -170,7 +170,7 @@ def normalizar_comando(texto: str, nome_assistente: str = "jarvis") -> str:
     # `nome_assistente` pode trazer vários nomes separados por "|" (nome, apelidos
     # e a palavra de ativação): qualquer um deles é tirado do começo.
     nomes = "|".join(re.escape(normalizar_nome(n)) for n in nome_assistente.split("|") if n.strip())
-    # Tira a chamada do começo: "hey zeus", "ei jarvis", "oi spike", "zeus".
+    # Tira a chamada do começo: "hey brakion", "ei jarvis", "oi spike", "brakion".
     # O Whisper às vezes escreve "hey" como "ei", "hei" ou "rei".
     texto = re.sub(rf"^(?:(?:hey|hei|ei|oi|ola|rei)\s+)?(?:{nomes})(?:\s+|$)", "", texto)
     return texto.strip()

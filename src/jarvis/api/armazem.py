@@ -1,4 +1,4 @@
-"""Conversas e mensagens do Zeus.AI, em `data/spike.db`.
+"""Conversas e mensagens do Brakion.AI, em `data/spike.db`.
 
 Banco separado de propósito: o `data/jarvis.db` (fatos e lembretes) não muda de
 esquema. As versões do esquema ficam em `PRAGMA user_version`, para migrações futuras.
@@ -127,12 +127,12 @@ class Armazem:
     def _migrar(self) -> None:
         """Migrações só acrescentam: nenhuma apaga ou reescreve dados."""
         colunas = {linha["name"] for linha in self._con.execute("PRAGMA table_info(conversas)")}
-        # v2: conversas do Zeus CODE (tipo "code") ligadas a um projeto (workspace).
+        # v2: conversas do Brakion CODE (tipo "code") ligadas a um projeto (workspace).
         if "tipo" not in colunas:
             self._con.execute("ALTER TABLE conversas ADD COLUMN tipo TEXT NOT NULL DEFAULT 'chat'")
         if "workspace" not in colunas:
             self._con.execute("ALTER TABLE conversas ADD COLUMN workspace TEXT")
-        # v3: conversas do chat ligadas a um projeto do Zeus.AI.
+        # v3: conversas do chat ligadas a um projeto do Brakion.AI.
         if "projeto_id" not in colunas:
             self._con.execute("ALTER TABLE conversas ADD COLUMN projeto_id INTEGER")
 
