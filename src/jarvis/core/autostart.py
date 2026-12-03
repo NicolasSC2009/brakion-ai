@@ -13,7 +13,9 @@ from pathlib import Path
 
 from jarvis.config import RAIZ_PROJETO
 
-NOME_ATALHO = "Jarvis.lnk"
+NOME_ATALHO = "Brakion (voz).lnk"
+# Nome de antes da troca: ainda conta como ligado e sai junto ao desligar.
+NOMES_ANTIGOS = ("Jarvis.lnk",)
 
 
 def pasta_inicializar() -> Path:
@@ -31,8 +33,12 @@ def caminho_atalho(pasta: Path | None = None) -> Path:
     return (pasta or pasta_inicializar()) / NOME_ATALHO
 
 
+def _antigos(pasta: Path | None) -> list[Path]:
+    return [(pasta or pasta_inicializar()) / nome for nome in NOMES_ANTIGOS]
+
+
 def esta_ativo(pasta: Path | None = None) -> bool:
-    return caminho_atalho(pasta).exists()
+    return caminho_atalho(pasta).exists() or any(p.exists() for p in _antigos(pasta))
 
 
 def pythonw() -> Path:
@@ -52,17 +58,23 @@ def ativar(pasta: Path | None = None, executavel: Path | None = None) -> Path:
     atalho.TargetPath = str(executavel or pythonw())
     atalho.Arguments = "-m jarvis --app"
     atalho.WorkingDirectory = str(RAIZ_PROJETO)
-    atalho.Description = "Jarvis: assistente pessoal por voz"
+    atalho.Description = "Brakion: assistente pessoal por voz"
+    icone = RAIZ_PROJETO / "desktop" / "electron" / "brakion.ico"
+    if icone.exists():
+        atalho.IconLocation = str(icone)
     atalho.Save()
+    for antigo in _antigos(pasta):
+        antigo.unlink(missing_ok=True)
     return destino
 
 
 def desativar(pasta: Path | None = None) -> bool:
-    destino = caminho_atalho(pasta)
-    if destino.exists():
-        destino.unlink()
-        return True
-    return False
+    removido = False
+    for alvo in (caminho_atalho(pasta), *_antigos(pasta)):
+        if alvo.exists():
+            alvo.unlink()
+            removido = True
+    return removido
 
 
 # ----------------------------------------- Brakion.AI no Menu Iniciar e na Área de Trabalho
@@ -101,7 +113,7 @@ def criar_atalho_brakion(pasta: Path | None = None) -> Path:
     atalho.Arguments = f'"{RAIZ_PROJETO / "desktop"}"'
     atalho.WorkingDirectory = str(RAIZ_PROJETO / "desktop")
     atalho.Description = "Brakion.AI: sua IA pessoal"
-    icone = RAIZ_PROJETO / "desktop" / "electron" / "icone.ico"
+    icone = RAIZ_PROJETO / "desktop" / "electron" / "brakion.ico"
     if icone.exists():
         atalho.IconLocation = str(icone)
     atalho.Save()

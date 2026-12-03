@@ -184,7 +184,7 @@ def abrir_em_terminal(comando: Sequence[str], pasta: Path, permitidos: Sequence[
     """
     resolver_programa(comando[0], permitidos)
     validar_argumentos(comando[1:])
-    titulo = re.sub(r"[^\w .-]", "", titulo)[:40] or "Jarvis"
+    titulo = re.sub(r"[^\w .-]", "", titulo)[:40] or "Brakion"
     if _CARACTERES_DO_CMD.search(str(pasta)):
         raise ValueError("o caminho do projeto tem caracteres que o terminal interpretaria")
     terminal = shutil.which("wt")

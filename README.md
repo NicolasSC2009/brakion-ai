@@ -260,7 +260,7 @@ e mostra um **HUD** no canto superior direito:
 Menu da bandeja (botão direito no ícone): pausar/reativar a escuta, não perturbe, mostrar HUD,
 abrir logs, abrir a configuração, iniciar com o Windows (desmarque para desfazer) e sair.
 
-O atalho de inicialização fica em `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\Jarvis.lnk`
+O atalho de inicialização fica em `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\Brakion (voz).lnk`
 e abre `pythonw -m jarvis --app` (sem janela de console). Para desfazer:
 `uv run python -m jarvis --nao-iniciar-com-windows`, ou desmarque no menu. Só pode haver um
 Jarvis aberto por vez; abrir de novo só mostra um aviso.

@@ -99,7 +99,7 @@ function criarJanela() {
     show: false,
     backgroundColor: "#0B0F17",
     title: "Brakion.AI",
-    ...(fs.existsSync(path.join(__dirname, "icone.png")) ? { icon: path.join(__dirname, "icone.png") } : {}),
+    ...(fs.existsSync(path.join(__dirname, "brakion.png")) ? { icon: path.join(__dirname, "brakion.png") } : {}),
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,

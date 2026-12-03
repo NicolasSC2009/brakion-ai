@@ -216,11 +216,15 @@ def test_atalho_de_inicializacao(tmp_path) -> None:
 
     assert not autostart.esta_ativo(tmp_path)
     atalho = autostart.ativar(tmp_path, executavel=Path(sys.executable))
-    assert atalho.exists() and atalho.name == "Jarvis.lnk"
+    assert atalho.exists() and atalho.name == "Brakion (voz).lnk"
     assert autostart.esta_ativo(tmp_path)
     assert autostart.desativar(tmp_path)
     assert not autostart.esta_ativo(tmp_path)
     assert not autostart.desativar(tmp_path)
+    # O atalho com o nome antigo ainda conta, e sai ao desligar.
+    (tmp_path / "Jarvis.lnk").write_bytes(b"")
+    assert autostart.esta_ativo(tmp_path)
+    assert autostart.desativar(tmp_path) and not (tmp_path / "Jarvis.lnk").exists()
 
 
 def test_pythonw_do_mesmo_ambiente() -> None:
