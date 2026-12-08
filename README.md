@@ -1,4 +1,22 @@
-# Jarvis
+# Brakion.AI
+
+Assistente de IA para Windows, em português: conversa por texto ou voz, abre programas e sites, controla o sistema, guarda memória das conversas e tem um modo de programação (Brakion CODE).
+
+| Parte | Tecnologias |
+|---|---|
+| Cérebro (servidor local) | Python, FastAPI, Uvicorn, Pydantic |
+| App desktop | Electron, React, TypeScript, Vite, Monaco Editor |
+| IA | LLMs via Groq, Google Gemini, OpenRouter e Ollama (local) |
+| Voz | faster-whisper (fala → texto), openWakeWord ("Hey Jarvis"), Piper (texto → fala) |
+| Qualidade | pytest e Vitest: mais de 700 testes automatizados |
+
+**Como foi desenvolvido:** boa parte do projeto foi feita com o Claude Code. Eu descrevia cada tarefa por escrito, revisava o código gerado e só considerava pronto depois de passar nos testes.
+
+As chaves das APIs ficam só no `.env` local (veja `.env.example`); nada sensível vai para o repositório.
+
+---
+
+## Jarvis (o cérebro do Brakion.AI)
 
 Assistente pessoal para Windows que conversa em português, abre programas e sites,
 controla o sistema e joga de forma básica. "Jarvis" é só o nome do assistente:
